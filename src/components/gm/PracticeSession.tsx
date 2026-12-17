@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeft, Bookmark, BookmarkCheck, Check, Lightbulb, RotateCcw, Timer, X } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, Lightbulb, RotateCcw, Sigma, Timer, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { FORMULA_SHEETS } from "@/data/exercises/formulas";
 import type { Exercise } from "@/data/exercises/types";
 import { checkAnswer, shuffle, type Session } from "@/lib/gm/practice";
 import { EMPTY_PRACTICE, useStore } from "@/lib/gm/store";
 import { RichText } from "./RichText";
-import { btn, Card, input, Tag } from "./ui";
+import { btn, Card, input, Modal, Tag } from "./ui";
 
 // kept outside the component for the React purity lint
 const nowMs = () => Date.now();
@@ -66,7 +67,9 @@ export function PracticeSession({ session, pool, onExit, onRestart }: { session:
     };
   }, []);
 
+  const [sheetOpen, setSheetOpen] = useState(false);
   const ex = list[idx];
+  const sheet = ex ? FORMULA_SHEETS[ex.subject] : undefined;
   const entry = ex ? entries[ex.id] : undefined;
   const last = idx === list.length - 1;
 
@@ -118,9 +121,35 @@ export function PracticeSession({ session, pool, onExit, onRestart }: { session:
           {ex.topic} · {ex.subtopic}
         </span>
         <span className="flex-1" />
+        {sheet && (
+          <button onClick={() => setSheetOpen(true)} className="flex items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1 font-semibold text-ink hover:border-brand">
+            <Sigma className="size-4 text-brand" /> דף נוסחאות
+          </button>
+        )}
+        {ex.units && <Tag>{ex.units} יח״ל</Tag>}
         <Tag>{ex.difficulty}</Tag>
         {ex.generated && <Tag>נוצר ע״י מודל שפה</Tag>}
       </div>
+
+      {sheet && (
+        <Modal open={sheetOpen} onClose={() => setSheetOpen(false)} title={`דף נוסחאות · ${ex.subject}`} wide>
+          <div className="flex flex-col gap-5">
+            {sheet.map((sec) => (
+              <section key={sec.title}>
+                <h3 className="mb-2 text-sm font-semibold text-brand">{sec.title}</h3>
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {sec.items.map((it) => (
+                    <li key={it.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+                      <span className="text-sm text-muted">{it.name}</span>
+                      <RichText inline text={"$" + it.tex + "$"} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </Modal>
+      )}
 
       <Card className="p-5 sm:p-8">
         <div className="mb-6 flex items-start gap-3">

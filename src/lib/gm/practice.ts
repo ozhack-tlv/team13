@@ -1,7 +1,7 @@
 // Logic of the exercise practice: which exercises a student sees, building a session,
 // checking an answer, progress per subject, and creating more exercises with a language model.
 
-import { DIFFICULTIES, type Difficulty, type Exercise, type ExerciseGrade, type ExerciseSubject, type ExerciseType, type Flashcard } from "@/data/exercises/types";
+import { DIFFICULTIES, type Difficulty, type Exercise, type ExerciseGrade, type ExerciseSubject, type ExerciseType, type ExerciseUnits, type Flashcard } from "@/data/exercises/types";
 import { callLLM, parseJsonLoose, type AiConfig } from "./grader";
 import type { Grade, Profile } from "./profile";
 import type { CardLevel, PracticeState } from "./store";
@@ -123,9 +123,24 @@ export function marathonSession(pool: Exercise[], results: PracticeState["result
 
 // ---------- more exercises from a language model ----------
 
+/** study units of generated content: the level the student chose where there is one, 5 in the sciences */
+export function unitsFor(subject: ExerciseSubject, chosen?: ExerciseUnits): ExerciseUnits {
+  if (subject === "מתמטיקה" || subject === "אנגלית") return chosen ?? null;
+  return subject === "פיזיקה" || subject === "כימיה" || subject === "ביולוגיה" ? 5 : null;
+}
+
+/** how a language model should write text for this subject */
+function writingRules(subject: ExerciseSubject): string {
+  if (subject === "אנגלית") return "השאלה והאפשרויות באנגלית תקנית; הרמזים וההסבר בעברית. אם השאלה נשענת על קטע קריאה, כלול אותו בגוף השאלה. שורה ריקה בין פסקאות. בלי Markdown ובלי סימני דולר.";
+  if (subject === "מתמטיקה" || subject === "פיזיקה" || subject === "כימיה" || subject === "ביולוגיה") return "עברית תקנית וברורה. כל נוסחה, משתנה או גודל עם יחידות נכתב ב-LaTeX בין סימני דולר בודדים, ונוסחה בשורה נפרדת בין שני זוגות של סימני דולר. בלי אותיות עבריות בתוך נוסחה. שורה ריקה בין פסקאות. בלי Markdown.";
+  return "עברית תקנית וברורה. אם השאלה נשענת על קטע מקור (פסוק, שיר, מסמך), צטט אותו בגוף השאלה. שורה ריקה בין פסקאות. בלי Markdown.";
+}
+
 export interface GenerateRequest {
   subject: ExerciseSubject;
   grade: ExerciseGrade;
+  /** 3 / 4 / 5 where the student chose a level */
+  units?: ExerciseUnits;
   count: number;
   topic?: string;
   /** text of a saved exam or of the student's files; the exercises are based on it */
@@ -159,7 +174,7 @@ export function sanitizeGenerated(raw: unknown, req: GenerateRequest): Exercise[
       id: newId(),
       subject: req.subject,
       grade: req.grade,
-      units: null,
+      units: unitsFor(req.subject, req.units),
       topic: str(item.topic) || req.topic || req.sourceName || "תרגילים שנוצרו",
       subtopic: str(item.subtopic) || "כללי",
       difficulty: DIFFICULTIES.includes(item.difficulty as Difficulty) ? (item.difficulty as Difficulty) : "תרגול",
@@ -180,7 +195,7 @@ function buildPrompt(req: GenerateRequest): string {
   const base = req.sourceText
     ? `התרגילים חייבים להתבסס רק על החומר הבא (${req.sourceName ?? "חומר של התלמיד"}):\n"""\n${req.sourceText.slice(0, 12000)}\n"""`
     : `הנושא: ${req.topic}.`;
-  return `אתה כותב תרגילים לבגרות בישראל במקצוע ${req.subject}, לכיתה ${req.grade}.
+  return `אתה כותב תרגילים לבגרות בישראל במקצוע ${req.subject}, לכיתה ${req.grade}${req.units ? `, ברמת ${req.units} יחידות לימוד` : ""}.
 ${base}
 
 כתוב ${req.count} תרגילים שונים זה מזה, ברמות קושי שונות, בסגנון שאלות בגרות. ודא שכל תשובה נכונה.
@@ -195,7 +210,7 @@ ${base}
 - "hints": מערך של בדיוק 2 רמזים, השני מכוון יותר מהראשון, ואף אחד מהם לא מגלה את התשובה
 - "fullSolution": פתרון מלא והסבר, שלב אחר שלב
 
-כללי כתיבה: עברית תקנית וברורה. אם השאלה נשענת על קטע מקור (פסוק, שיר, מסמך), צטט אותו בגוף השאלה. שורה ריקה בין פסקאות. בלי Markdown.`;
+כללי כתיבה: ${writingRules(req.subject)}`;
 }
 
 export async function generateWithModel(cfg: AiConfig, req: GenerateRequest): Promise<Exercise[]> {
@@ -212,7 +227,7 @@ export function generateFromText(sources: StudySource[], req: GenerateRequest): 
       id: newId(),
       subject: req.subject,
       grade: req.grade,
-      units: null,
+      units: unitsFor(req.subject, req.units),
       topic: req.sourceName || "מהחומרים שלי",
       subtopic: q.source || "כללי",
       difficulty: "תרגול",
@@ -284,7 +299,7 @@ function cardOf(item: Record<string, unknown>, req: GenerateRequest): Flashcard 
     id: newCardId(),
     subject: req.subject,
     grade: req.grade,
-    units: null,
+    units: unitsFor(req.subject, req.units),
     topic: str(item.topic) || req.topic || req.sourceName || "כרטיסיות שנוצרו",
     subtopic: str(item.subtopic) || str(item.source) || "כללי",
     difficulty: DIFFICULTIES.includes(item.difficulty as Difficulty) ? (item.difficulty as Difficulty) : "תרגול",
@@ -299,7 +314,7 @@ function cardOf(item: Record<string, unknown>, req: GenerateRequest): Flashcard 
 export async function generateCardsFromTopic(cfg: AiConfig, req: GenerateRequest): Promise<Flashcard[]> {
   const raw = await callLLM(
     cfg,
-    `אתה כותב כרטיסיות לימוד לבגרות בישראל במקצוע ${req.subject}, לכיתה ${req.grade}.
+    `אתה כותב כרטיסיות לימוד לבגרות בישראל במקצוע ${req.subject}, לכיתה ${req.grade}${req.units ? `, ברמת ${req.units} יחידות לימוד` : ""}.
 הנושא: ${req.topic}.
 
 כתוב ${req.count} כרטיסיות שונות זו מזו על המושגים החשובים ביותר בנושא. ודא שכל עובדה נכונה.
@@ -310,7 +325,7 @@ export async function generateCardsFromTopic(cfg: AiConfig, req: GenerateRequest
 - "back": הגדרה או הסבר ברור (עד 45 מילים)
 - "example": דוגמה קונקרטית אחת (עד 30 מילים)
 
-כללי כתיבה: עברית תקנית וברורה. בלי Markdown.`,
+כללי כתיבה: ${req.subject === "אנגלית" ? "בצד הקדמי מילה או מושג באנגלית, בצד האחורי הסבר בעברית, והדוגמה משפט באנגלית. בלי Markdown." : writingRules(req.subject)}`,
   );
   const json = parseJsonLoose<unknown>(raw);
   const list = Array.isArray(json) ? json : ((json as { cards?: unknown })?.cards ?? []);

@@ -2,7 +2,7 @@
 
 import { Layers, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { EXERCISE_SUBJECTS, type ExerciseSubject, type Flashcard } from "@/data/exercises";
+import { EXERCISE_SUBJECTS, SUBJECTS_WITH_UNITS, type ExerciseSubject, type Flashcard } from "@/data/exercises";
 import { deckStats, pickCards } from "@/lib/gm/practice";
 import { EMPTY_PRACTICE, useStore } from "@/lib/gm/store";
 import type { Deck } from "./FlashcardSession";
@@ -20,8 +20,10 @@ export function FlashcardLobby({ pool, onStart }: { pool: Flashcard[]; onStart: 
   const [subject, setSubject] = useState<ExerciseSubject | "all">("all");
   const [topic, setTopic] = useState("all");
   const [size, setSize] = useState(DECK_SIZES[0]);
+  const [units, setUnits] = useState<"all" | "3" | "4" | "5">("all");
 
-  const inSubject = pool.filter((c) => subject === "all" || c.subject === subject);
+  const hasUnits = subject !== "all" && SUBJECTS_WITH_UNITS.includes(subject);
+  const inSubject = pool.filter((c) => (subject === "all" || c.subject === subject) && (!hasUnits || units === "all" || c.units === Number(units)));
   const topics = Array.from(new Set(inSubject.map((c) => c.topic)));
   const matching = inSubject.filter((c) => topic === "all" || c.topic === topic);
   const weak = pool.filter((c) => progress[c.id]?.level === 0);
@@ -30,6 +32,7 @@ export function FlashcardLobby({ pool, onStart }: { pool: Flashcard[]; onStart: 
   const chooseSubject = (s: ExerciseSubject | "all") => {
     setSubject(s);
     setTopic("all");
+    setUnits("all");
   };
 
   const begin = () => {
@@ -52,6 +55,16 @@ export function FlashcardLobby({ pool, onStart }: { pool: Flashcard[]; onStart: 
             ))}
           </select>
         </Field>
+        {hasUnits && (
+          <Field label="יחידות לימוד">
+            <select value={units} onChange={(e) => (setUnits(e.target.value as typeof units), setTopic("all"))} className={input}>
+              <option value="all">כל הרמות</option>
+              <option value="3">3 יח״ל</option>
+              <option value="4">4 יח״ל</option>
+              <option value="5">5 יח״ל</option>
+            </select>
+          </Field>
+        )}
         <Field label="נושא">
           <select value={topic} onChange={(e) => setTopic(e.target.value)} className={input}>
             <option value="all">כל הנושאים</option>

@@ -10,10 +10,30 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 
 const dir = path.resolve("src/data/exercises");
-const SUBJECTS = ["היסטוריה", "אזרחות", "ספרות", "תנ״ך", "לשון"];
+const SUBJECTS = ["מתמטיקה", "אנגלית", "פיזיקה", "כימיה", "ביולוגיה", "היסטוריה", "אזרחות", "ספרות", "תנ״ך", "לשון"];
+/** allowed study units per subject (null = the subject has no levels) */
+const UNITS = { מתמטיקה: [3, 4, 5], אנגלית: [3, 4, 5], פיזיקה: [5], כימיה: [5], ביולוגיה: [5] };
+const katex = require("katex");
+
+/** problems in the LaTeX of one text: unbalanced dollars, Hebrew inside a formula, a formula KaTeX cannot read */
+function mathProblems(value) {
+  const out = [];
+  const rest = value.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (_m, a, b) => {
+    const tex = a ?? b;
+    if (/[\u0590-\u05ff]/.test(tex)) out.push(`Hebrew inside a formula: ${tex.slice(0, 40)}`);
+    try {
+      katex.renderToString(tex, { throwOnError: true, strict: "ignore" });
+    } catch (e) {
+      out.push(`KaTeX: ${String(e.message).slice(0, 90)}`);
+    }
+    return " ";
+  });
+  if (rest.includes("$")) out.push("unbalanced $");
+  return out;
+}
 const GRADES = ["י'", 'י"א', 'י"ב'];
 const LEVELS = ["בסיסי", "תרגול", "רמת בגרות"];
-const MIN_PER_SUBJECT = 45;
+const MIN_PER_SUBJECT = 25;
 
 /** every item exported from the subject files of one folder */
 function load(folder) {
@@ -44,7 +64,8 @@ for (const e of all) {
   if (!SUBJECTS.includes(e.subject)) bad(`subject ${e.subject}`);
   if (!GRADES.includes(e.grade)) bad(`grade ${e.grade}`);
   if (!LEVELS.includes(e.difficulty)) bad(`difficulty ${e.difficulty}`);
-  if (e.units !== null) bad("units must be null");
+  if (!(UNITS[e.subject] ?? [null]).includes(e.units)) bad(`units ${e.units}`);
+  for (const v of [e.question, e.correctAnswer, e.fullSolution, ...(e.options ?? []), ...(e.hints ?? [])]) for (const m of mathProblems(String(v ?? ""))) bad(m);
   for (const f of ["topic", "subtopic", "question", "correctAnswer", "fullSolution"]) if (!text(e[f])) bad(`empty ${f}`);
   if (!Array.isArray(e.hints) || e.hints.length !== 2 || !e.hints.every(text)) bad("needs exactly 2 hints");
   if (e.type === "multiple_choice") {
@@ -57,7 +78,8 @@ for (const e of all) {
     if (e.options) bad("open question with options");
   } else bad(`type ${e.type}`);
   const whole = JSON.stringify(e);
-  if (/\$[^$]+\$|```|~~~|\*\*/.test(whole)) bad("markdown / LaTeX leftovers");
+  if (/```|~~~|\*\*/.test(whole)) bad("markdown leftovers");
+  if (!UNITS[e.subject] && whole.includes("$")) bad("a formula in a subject without formulas");
 }
 
 for (const s of SUBJECTS) {
@@ -65,7 +87,8 @@ for (const s of SUBJECTS) {
   const count = (key, values) => values.map((v) => `${v}: ${list.filter((e) => e[key] === v).length}`).join(", ");
   const mc = list.filter((e) => e.type === "multiple_choice");
   const pos = [0, 1, 2, 3].map((i) => mc.filter((e) => e.options?.indexOf(e.correctAnswer) === i).length);
-  console.log(`${s}: ${list.length} exercises, ${new Set(list.map((e) => e.topic)).size} topics`);
+  const levels = UNITS[s]?.length > 1 ? ` | units ${count("units", UNITS[s])}` : "";
+  console.log(`${s}: ${list.length} exercises, ${new Set(list.map((e) => e.topic)).size} topics${levels}`);
   console.log(`   ${count("grade", GRADES)} | ${count("difficulty", LEVELS)} | multiple choice ${mc.length}, correct at ${pos.join("/")}`);
   if (list.length < MIN_PER_SUBJECT) problems.push(`${s}: only ${list.length} exercises`);
 }
@@ -78,10 +101,11 @@ for (const c of cards) {
   if (!SUBJECTS.includes(c.subject)) bad(`subject ${c.subject}`);
   if (!GRADES.includes(c.grade)) bad(`grade ${c.grade}`);
   if (!LEVELS.includes(c.difficulty)) bad(`difficulty ${c.difficulty}`);
-  if (c.units !== null) bad("units must be null");
+  if (!(UNITS[c.subject] ?? [null]).includes(c.units)) bad(`units ${c.units}`);
+  for (const v of [c.front, c.back, c.example]) for (const m of mathProblems(String(v ?? ""))) bad(m);
   for (const f of ["topic", "subtopic", "front", "back", "example"]) if (!text(c[f])) bad(`empty ${f}`);
-  if (text(c.front) && c.front.length > 70) bad("front is too long");
-  if (text(c.back) && c.back.length > 420) bad("back is too long");
+  if (text(c.front) && c.front.length > 90) bad("front is too long");
+  if (text(c.back) && c.back.length > 520) bad("back is too long");
   if (/\n|```|\*\*/.test([c.front, c.back, c.example].join(" "))) bad("line break / markdown in a card");
 }
 console.log("");

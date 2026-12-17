@@ -8,6 +8,11 @@ export const GRADES: { id: Grade; label: string }[] = [
 ];
 
 export const PROFILE_SUBJECTS = [
+  "מתמטיקה",
+  "אנגלית",
+  "פיזיקה",
+  "כימיה",
+  "ביולוגיה",
   "אזרחות",
   "היסטוריה",
   "ספרות",
@@ -30,6 +35,11 @@ export const classLabel = (p: Pick<Profile, "grade" | "classNum">) => `${gradeLa
 
 /** Words that identify a subject inside free text (timetable lessons, exam calendar rows) */
 const SUBJECT_PATTERNS: Record<ProfileSubject, RegExp> = {
+  מתמטיקה: /מתמטיקה|מתמט׳|מתמט'/,
+  אנגלית: /אנגלית/,
+  פיזיקה: /פיזיקה|פיסיקה/,
+  כימיה: /כימיה/,
+  ביולוגיה: /ביולוגיה/,
   אזרחות: /אזרחות/,
   היסטוריה: /היסטוריה/,
   ספרות: /ספרות/,

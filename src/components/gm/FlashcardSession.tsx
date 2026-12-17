@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { Flashcard } from "@/data/exercises";
 import { requeue } from "@/lib/gm/practice";
 import { useStore, type CardLevel } from "@/lib/gm/store";
+import { RichText } from "./RichText";
 import { btn, Card, Tag } from "./ui";
 
 export interface Deck {
@@ -116,19 +117,15 @@ export function FlashcardSession({ deck, onExit, onRestart }: { deck: Deck; onEx
               <span className={`gm-flip-inner relative block size-full ${flipped ? "flipped" : ""}`}>
                 <span className="gm-face absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-2xl border border-line bg-card p-8 text-center">
                   <span className="text-xs font-semibold tracking-wide text-muted">מושג</span>
-                  <span dir="auto" className="text-2xl leading-snug font-bold sm:text-3xl">
-                    {card.front}
-                  </span>
+                  <RichText inline text={card.front} className="text-2xl leading-snug font-bold sm:text-3xl" />
                 </span>
                 <span className="gm-face gm-back absolute inset-0 flex flex-col gap-4 overflow-y-auto rounded-2xl border border-brand bg-card p-8">
-                  <span className="text-xs font-semibold tracking-wide text-brand">{card.front}</span>
-                  <span dir="auto" className="text-lg leading-relaxed">
-                    {card.back}
-                  </span>
+                  <RichText inline text={card.front} className="text-xs font-semibold tracking-wide text-brand" />
+                  <RichText inline text={card.back} className="text-lg leading-relaxed" />
                   {card.example && (
                     <span className="mt-auto block rounded-lg bg-paper px-4 py-3 text-sm leading-relaxed">
                       <span className="mb-1 block text-xs font-semibold text-muted">דוגמה</span>
-                      <span dir="auto">{card.example}</span>
+                      <RichText inline text={card.example} className="block" />
                     </span>
                   )}
                 </span>
@@ -181,7 +178,7 @@ function DeckSummary({ deck, first, onExit, onRestart }: { deck: Deck; first: Re
         <ul className="mt-5 flex flex-wrap gap-1.5" aria-label="כרטיסיות לחיזוק">
           {weak.map((c) => (
             <li key={c.id} className="rounded-md border border-warn/30 bg-amber-50 px-2 py-0.5 text-xs text-warn">
-              {c.front}
+              <RichText inline text={c.front} />
             </li>
           ))}
         </ul>

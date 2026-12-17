@@ -1,7 +1,6 @@
 // The shape of one practice exercise. Every subject file in this folder exports a list of these.
 
-// the text-heavy (רבי-מלל) Bagrut subjects
-export type ExerciseSubject = "היסטוריה" | "אזרחות" | "ספרות" | "תנ״ך" | "לשון";
+export type ExerciseSubject = "מתמטיקה" | "פיזיקה" | "כימיה" | "ביולוגיה" | "אנגלית" | "היסטוריה" | "אזרחות" | "ספרות" | "תנ״ך" | "לשון";
 export type ExerciseGrade = "י'" | 'י"א' | 'י"ב';
 export type ExerciseUnits = 3 | 4 | 5 | null;
 export type Difficulty = "בסיסי" | "תרגול" | "רמת בגרות";
@@ -11,15 +10,16 @@ export const DIFFICULTIES: Difficulty[] = ["בסיסי", "תרגול", "רמת �
 export const EXERCISE_GRADES: ExerciseGrade[] = ["י'", 'י"א', 'י"ב'];
 
 /**
- * Text fields (question, options, hints, fullSolution, correctAnswer) are plain text,
- * with an empty line between paragraphs.
+ * Text fields (question, options, hints, fullSolution, correctAnswer; front / back / example of a flashcard)
+ * are plain text, with an empty line between paragraphs.
+ * Formulas are LaTeX: $...$ inside a sentence, and $$...$$ alone in its own paragraph for a displayed formula.
  */
 export interface Exercise {
   id: string;
   subject: ExerciseSubject;
   /** the grade in which the material is taught */
   grade: ExerciseGrade;
-  /** study units; always null in the text-heavy subjects */
+  /** study units: 3 / 4 / 5 in מתמטיקה and אנגלית, 5 in פיזיקה / כימיה / ביולוגיה, null in the humanities */
   units: ExerciseUnits;
   topic: string;
   subtopic: string;
