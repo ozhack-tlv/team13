@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileText,
   FileUp,
   Globe,
   Loader2,
@@ -17,8 +18,8 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { QUESTIONS, SUBJECTS, type Question, type Subject } from "@/data/gmasterData";
 import { ACCEPT, extractText } from "@/lib/gm/extract";
-import { uid, wordCount, type SavedExam } from "@/lib/gm/idb";
-import type { GevaIndex } from "@/lib/gm/schoolTypes";
+import { uid, wordCount, type SavedExam, type SavedPdf } from "@/lib/gm/idb";
+import type { GevaIndex, GevaSubject } from "@/lib/gm/schoolTypes";
 import { useStore } from "@/lib/gm/store";
 import { deleteAndNotify, saveAndNotify, useSpace } from "@/lib/gm/useSpace";
 import { ProfileFilterBar } from "./Profile";
@@ -72,11 +73,45 @@ function examToText(e: CatalogExam): { examText: string; solutionText: string } 
   return { examText, solutionText };
 }
 
+// ---------- real PDF files (shown from Yoel Geva's site, or from a copy kept on this device) ----------
+
+interface PdfDoc {
+  label: string;
+  /** address of the file on Yoel Geva's site */
+  url?: string;
+  /** a file kept on this device that has no online source */
+  local?: SavedPdf;
+}
+
+interface PdfItem {
+  subject: string;
+  title: string;
+  meta: string;
+  docs: PdfDoc[];
+  start: number;
+}
+
+const formatSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
+
+// one object URL per stored file, reused for as long as the page is open
+const blobUrls = new WeakMap<Blob, string>();
+function blobUrl(blob: Blob): string {
+  let url = blobUrls.get(blob);
+  if (!url) {
+    url = URL.createObjectURL(blob);
+    blobUrls.set(blob, url);
+  }
+  return url;
+}
+
+const isPdfFile = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+
 const MINISTRY_ARCHIVE = "https://meyda.education.gov.il/sheeloney_bagrut/";
 
 export function Archive() {
   const { filterSubjects, toast, go } = useStore();
-  const { exams: saved, ready } = useSpace();
+  const { exams: saved, pdfs, ready } = useSpace();
+  const [pdfItem, setPdfItem] = useState<PdfItem | null>(null);
   const catalog = useMemo(() => buildCatalog(), []);
   const [viewing, setViewing] = useState<SavedExam | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -126,6 +161,8 @@ export function Archive() {
     setViewing({ id: e.id, subject: e.subject, title: e.title, year: e.year, season: e.season, examText, solutionText, origin: "catalog", savedAt: 0 });
   };
 
+  if (pdfItem) return <PdfViewer item={pdfItem} pdfs={pdfs} onBack={() => setPdfItem(null)} />;
+
   if (viewing) return <ExamViewer exam={viewing} onBack={() => setViewing(null)} isSaved={savedIds.has(viewing.id)} onSave={async () => {
     await saveAndNotify("exams", { ...viewing, savedAt: nowMs() });
     toast("נשמר במרחב – זמין גם בלי אינטרנט");
@@ -136,7 +173,7 @@ export function Archive() {
       <SectionTitle
         kicker="ארכיון בגרויות"
         title="בחינות, פתרונות ושמירה לשימוש אופליין"
-        sub="בחינות התרגול נשמרות במכשיר ונפתחות גם בלי אינטרנט. אפשר גם להעלות שאלון בגרות רשמי (PDF) ולשמור אותו כאן לצד הפתרון."
+        sub="שאלוני הבגרות האמיתיים והפתרונות של יואל גבע נפתחים כאן כ-PDF, וכל קובץ אפשר לשמור במכשיר ולפתוח גם בלי אינטרנט."
       />
       <ProfileFilterBar what="הארכיון" />
 
@@ -189,12 +226,50 @@ export function Archive() {
             ))}
           </div>
         )}
+        {pdfs.length > 0 && (
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {pdfs.filter((f) => visible(f.subject)).map((f) => (
+              <Card key={f.id} className="flex items-center gap-3 p-4">
+                <FileText className="size-5 shrink-0 text-ok" aria-label="קובץ PDF שמור במכשיר" />
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap gap-1.5">
+                    <SubjectLabel subject={f.subject} />
+                    <Tag>PDF · {formatSize(f.size)}</Tag>
+                  </div>
+                  <p className="truncate font-semibold">{f.title}</p>
+                  <p className="truncate text-xs text-muted">
+                    {f.meta} · {f.label}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setPdfItem({ subject: f.subject, title: f.title, meta: f.meta, docs: [{ label: f.label, url: f.sourceUrl, local: f }], start: 0 })}
+                  className={`${btn.secondary} py-2 text-sm`}
+                >
+                  צפייה
+                </button>
+                <button
+                  onClick={async () => {
+                    await deleteAndNotify("pdfs", f.id);
+                    toast("הקובץ הוסר מהמכשיר", "info");
+                  }}
+                  className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-bad"
+                  aria-label="הסרה"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </Card>
+            ))}
+          </div>
+        )}
         {saved.length > 0 && (
           <button onClick={() => go("studio")} className={`${btn.ghost} mt-2`}>
             <Sparkles className="size-4" /> הפכו בחינות שמורות לכרטיסיות, בוחן ומצגת בסטודיו הלמידה
           </button>
         )}
       </div>
+
+      {/* Real Bagrut exams from Yoel Geva */}
+      <GevaBrowser geva={geva} loading={gevaLoading} onReload={() => loadGeva(true)} visible={visible} pdfs={pdfs} onOpen={setPdfItem} />
 
       {/* Catalog */}
       <h2 className="mb-1 text-xl font-bold">מבחני תרגול בסגנון בגרות</h2>
@@ -245,36 +320,20 @@ export function Archive() {
       {/* External sources */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-bold">
-              <Globe className="size-5 text-brand" /> יואל גבע – עמודי בגרות ופתרונות
-            </h2>
-            <button onClick={() => loadGeva(true)} className={btn.ghost} disabled={gevaLoading} aria-label="רענון">
-              <RefreshCw className={`size-4 ${gevaLoading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-          {gevaLoading && !geva ? (
-            <div className="flex animate-pulse flex-col gap-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-9 rounded-lg bg-line/60" />
-              ))}
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-1.5">
-              {geva?.links.filter((l) => visible(l.subject)).map((l) => (
-                <li key={l.url}>
-                  <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm hover:border-brand/40 hover:bg-brand-soft/40">
-                    <SubjectLabel subject={l.subject} />
-                    <span className="flex-1 truncate font-semibold">{l.title}</span>
-                    <ExternalLink className="size-4 shrink-0 text-muted" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-muted">
-            הפתרונות של יואל גבע מוגנים בזכויות יוצרים ונפתחים באתר שלהם. הורדתם שאלון או פתרון לשימוש אישי? העלו אותו כאן כדי לשמור אותו במכשיר.
-          </p>
+          <h2 className="mb-2 flex items-center gap-2 font-bold">
+            <Globe className="size-5 text-brand" /> עוד עמודי בגרות באתר יואל גבע
+          </h2>
+          <ul className="flex flex-col gap-1.5">
+            {geva?.links.filter((l) => visible(l.subject)).map((l) => (
+              <li key={l.url}>
+                <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm hover:border-brand/40 hover:bg-brand-soft/40">
+                  <SubjectLabel subject={l.subject} />
+                  <span className="flex-1 truncate font-semibold">{l.title}</span>
+                  <ExternalLink className="size-4 shrink-0 text-muted" />
+                </a>
+              </li>
+            ))}
+          </ul>
         </Card>
         <Card className="p-5">
           <h2 className="mb-2 flex items-center gap-2 font-bold">
@@ -301,6 +360,221 @@ export function Archive() {
 
 function SubjectLabel({ subject }: { subject: string }) {
   return (SUBJECTS as string[]).includes(subject) ? <SubjectChip subject={subject as Subject} /> : <Tag>{subject}</Tag>;
+}
+
+// ---------- Yoel Geva: browse by subject and exam date ----------
+
+function GevaBrowser({
+  geva,
+  loading,
+  onReload,
+  visible,
+  pdfs,
+  onOpen,
+}: {
+  geva: GevaIndex | null;
+  loading: boolean;
+  onReload: () => void;
+  visible: (subject: string) => boolean;
+  pdfs: SavedPdf[];
+  onOpen: (item: PdfItem) => void;
+}) {
+  const subjects: GevaSubject[] = (geva?.subjects ?? []).filter((x) => visible(x.subject));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [showAllTerms, setShowAllTerms] = useState(false);
+  const current = subjects.find((x) => x.subject === picked) ?? subjects[0];
+  const terms = current ? (showAllTerms ? current.terms : current.terms.slice(0, 4)) : [];
+  const savedUrls = new Set(pdfs.map((f) => f.sourceUrl).filter(Boolean));
+
+  return (
+    <div className="mb-8">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          <FileText className="size-5 text-brand" /> בחינות בגרות אמיתיות ופתרונות – יואל גבע
+        </h2>
+        <button onClick={onReload} className={btn.ghost} disabled={loading} aria-label="רענון הרשימה">
+          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+      <p className="mb-3 text-sm text-muted">
+        השאלונים והפתרונות נפתחים כאן בתוך האתר, ישירות מהשרת של יואל גבע (הקבצים שלהם, אנחנו רק מציגים). בצפיין אפשר לשמור כל קובץ במכשיר.
+      </p>
+
+      {loading && !geva ? (
+        <div className="flex animate-pulse flex-col gap-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-16 rounded-2xl bg-line/60" />
+          ))}
+        </div>
+      ) : !current ? (
+        <Card className="p-6 text-center text-muted">
+          {geva && geva.subjects.length > 0
+            ? "אין בחינות של יואל גבע במקצועות שבפרופיל שלכם. לחצו ״הצג הכל״ למעלה כדי לראות את כל המקצועות."
+            : "לא הצלחנו לטעון כרגע את רשימת הבחינות מיואל גבע. נסו לרענן, או פתחו את האתר שלהם מהקישורים למטה."}
+        </Card>
+      ) : (
+        <>
+          <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">
+            {subjects.map((x) => (
+              <button
+                key={x.subject}
+                onClick={() => {
+                  setPicked(x.subject);
+                  setShowAllTerms(false);
+                }}
+                aria-pressed={x.subject === current.subject}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                  x.subject === current.subject ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line hover:text-brand"
+                }`}
+              >
+                {x.subject} <span className="opacity-70">({x.terms.length})</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3">
+            {terms.map((t) => (
+              <Card key={t.title} className="p-4">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold">{t.title}</h3>
+                  <Tag>{t.exams.length} שאלונים</Tag>
+                </div>
+                {t.note && <p className="mb-2 rounded-lg bg-marker-soft px-3 py-1.5 text-xs">{t.note}</p>}
+                <ul className="flex flex-col divide-y divide-line">
+                  {t.exams.map((e, i) => (
+                    <li key={`${e.name}-${i}`} className="flex flex-wrap items-center gap-2 py-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold" dir="auto">
+                        שאלון {e.name}
+                      </span>
+                      {e.docs.map((d, di) => (
+                        <button
+                          key={d.url}
+                          onClick={() =>
+                            onOpen({
+                              subject: current.subject,
+                              title: `בגרות ב${current.subject} – ${t.title}`,
+                              meta: `${t.title} · שאלון ${e.name}`,
+                              docs: e.docs.map((x) => ({ label: x.label, url: x.url })),
+                              start: di,
+                            })
+                          }
+                          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                            di === 0 ? "bg-brand text-white hover:brightness-110" : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
+                          }`}
+                        >
+                          {savedUrls.has(d.url) && <WifiOff className="size-3.5" aria-label="שמור במכשיר" />}
+                          {d.label}
+                        </button>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </div>
+          {current.terms.length > 4 && (
+            <button onClick={() => setShowAllTerms(!showAllTerms)} className={`${btn.ghost} mt-2`}>
+              {showAllTerms ? "הצגת המועדים האחרונים בלבד" : `הצגת כל ${current.terms.length} המועדים`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- PDF viewer ----------
+
+function PdfViewer({ item, pdfs, onBack }: { item: PdfItem; pdfs: SavedPdf[]; onBack: () => void }) {
+  const { toast } = useStore();
+  const [index, setIndex] = useState(item.start);
+  const [busy, setBusy] = useState(false);
+  const doc = item.docs[index] ?? item.docs[0];
+  // the copy on this device wins: it also works without internet
+  const local = pdfs.find((f) => (doc.url ? f.sourceUrl === doc.url : f.id === doc.local?.id)) ?? null;
+  const src = local ? blobUrl(local.blob) : doc.url;
+
+  const saveLocal = async (file: File | undefined) => {
+    if (!file) return;
+    if (!isPdfFile(file)) {
+      toast("אפשר לשמור כאן רק קובצי PDF", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      await saveAndNotify<SavedPdf>("pdfs", {
+        id: uid("pdf"),
+        subject: item.subject,
+        title: item.title,
+        meta: item.meta,
+        label: doc.label,
+        sourceUrl: doc.url,
+        fileName: file.name,
+        size: file.size,
+        blob: file,
+        savedAt: nowMs(),
+      });
+      toast("הקובץ נשמר במכשיר – ייפתח מעכשיו גם בלי אינטרנט");
+    } catch {
+      toast("לא הצלחנו לשמור את הקובץ במכשיר", "error");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <button onClick={onBack} className={btn.ghost}>
+          <ArrowRight className="size-4" /> חזרה לארכיון
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {doc.url && (
+            <a href={doc.url} target="_blank" rel="noreferrer" className={btn.secondary}>
+              <ExternalLink className="size-4" /> פתיחה באתר יואל גבע
+            </a>
+          )}
+          {local ? (
+            <span className="flex items-center gap-1.5 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-ok">
+              <WifiOff className="size-4" /> שמור במכשיר ({formatSize(local.size)})
+            </span>
+          ) : (
+            <label className={`${btn.primary} cursor-pointer`}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+              שמירה במכשיר
+              <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => saveLocal(e.target.files?.[0])} />
+            </label>
+          )}
+        </div>
+      </div>
+
+      <Card className="mb-3 flex flex-wrap items-center gap-2 p-4">
+        <SubjectLabel subject={item.subject} />
+        <Tag>{item.meta}</Tag>
+        <h1 className="ms-1 text-lg font-bold">{item.title}</h1>
+      </Card>
+
+      {item.docs.length > 1 && (
+        <div className="mb-3 flex gap-1 rounded-xl border border-line bg-white p-1 font-semibold">
+          {item.docs.map((d, i) => (
+            <button key={`${d.label}-${i}`} onClick={() => setIndex(i)} className={`flex-1 rounded-lg px-2 py-2 text-sm ${i === index ? "bg-brand text-white" : "text-muted hover:text-brand"}`}>
+              {d.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {src ? (
+        <iframe key={src} src={src} title={`${item.title} – ${doc.label}`} className="h-[78vh] w-full rounded-2xl border border-line bg-white" />
+      ) : (
+        <Card className="p-8 text-center text-muted">הקובץ הזה כבר לא שמור במכשיר.</Card>
+      )}
+
+      <p className="mt-3 text-xs text-muted">
+        {local
+          ? "מוצג העותק ששמרתם במכשיר הזה. הוא לא עולה לשום שרת, ונשאר רק אצלכם."
+          : "הקובץ מוצג ישירות מהאתר של יואל גבע ושייך להם. כדי לשמור אותו במכשיר: הורידו אותו בכפתור ההורדה של הצפיין, ואז לחצו ״שמירה במכשיר״ ובחרו את הקובץ שירד. לא נפתח? לחצו ״פתיחה באתר יואל גבע״."}
+      </p>
+    </div>
+  );
 }
 
 // ---------- viewer ----------
@@ -394,6 +668,13 @@ function UploadExamForm({ onClose }: { onClose: () => void }) {
         origin: "upload",
         savedAt: nowMs(),
       });
+      // keep the original PDF files too, so the real pages can be viewed offline
+      const title = `בגרות ב${subject} – ${season} ${year}`;
+      const meta = `${season} ${year}${questionnaire.trim() ? ` · שאלון ${questionnaire.trim()}` : ""}`;
+      for (const [file, label] of [[examFile, "השאלון"], [solFile, "הפתרון"]] as const) {
+        if (!file || !isPdfFile(file)) continue;
+        await saveAndNotify<SavedPdf>("pdfs", { id: uid("pdf"), subject, title, meta, label, fileName: file.name, size: file.size, blob: file, savedAt: nowMs() });
+      }
       toast(`השאלון נשמר (${wordCount(exam.text)} מילים)`);
       onClose();
     } catch (e) {

@@ -1,6 +1,6 @@
 import "server-only";
 import { decodeEntities } from "./shahaf";
-import type { GevaLink } from "@/lib/gm/schoolTypes";
+import type { GevaDoc, GevaExam, GevaLink, GevaSubject, GevaTerm } from "@/lib/gm/schoolTypes";
 
 // Link index for Yoel Geva's public Bagrut pages. We only collect titles and URLs
 // (their terms of use do not allow copying content), and open them on geva.co.il.
@@ -36,4 +36,89 @@ export function extractGevaLinks(html: string, subject: string): GevaLink[] {
     out.push({ subject, title, url: href });
   }
   return out.slice(0, 12);
+}
+
+// ---------- index of exam / solution PDFs ----------
+// Geva's "פתרון בחינות הבגרות" page is driven by one data file that lists, for every
+// subject and exam date, the links to the questionnaire and solution PDFs.
+// We keep only the list (names + links). The PDFs themselves stay on Geva's servers
+// and are shown straight from there; nothing is copied to this site.
+
+const GEVA_DATA_URL = "https://www.geva.co.il/bagrut-solutions-embed/assets/data/bagrut.js";
+
+const SUBJECT_KEYS: Record<string, string> = {
+  civics: "אזרחות",
+  history: "היסטוריה",
+  literature: "ספרות",
+  bible: "תנ״ך",
+  hebrew: "לשון",
+};
+
+const SEASONS: Record<string, string> = { summer: "קיץ", winter: "חורף", spring: "אביב", autumn: "סתיו" };
+
+/** Only real PDF files on Geva's own file server, with a safely encoded path */
+function safePdfUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const u = new URL(raw.startsWith("//") ? `https:${raw}` : raw);
+    if (u.protocol !== "https:" || u.hostname !== "files.geva.co.il") return null;
+    if (!/\.pdf$/i.test(decodeURIComponent(u.pathname))) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+export function parseGevaData(js: string): GevaSubject[] {
+  const start = js.indexOf("{");
+  const end = js.lastIndexOf("}");
+  if (start < 0 || end < start) return [];
+  const data = JSON.parse(js.slice(start, end + 1)) as { subjects?: unknown };
+  if (!Array.isArray(data.subjects)) return [];
+
+  const out: GevaSubject[] = [];
+  for (const raw of data.subjects as Record<string, unknown>[]) {
+    const subject = SUBJECT_KEYS[str(raw.key)];
+    if (!subject || !Array.isArray(raw.terms)) continue;
+    const terms: GevaTerm[] = [];
+    for (const t of raw.terms as Record<string, unknown>[]) {
+      const exams: GevaExam[] = [];
+      const notes: string[] = [];
+      for (const sitting of (Array.isArray(t.m) ? t.m : []) as Record<string, unknown>[]) {
+        if (str(sitting.d)) notes.push(str(sitting.d));
+        const sittingTitle = str(sitting.t);
+        for (const q of (Array.isArray(sitting.q) ? sitting.q : []) as Record<string, unknown>[]) {
+          const docs: GevaDoc[] = [];
+          for (const l of (Array.isArray(q.l) ? q.l : []) as unknown[]) {
+            if (!Array.isArray(l)) continue;
+            const url = safePdfUrl(l[1]);
+            if (url) docs.push({ label: str(l[0]) || "קובץ", url });
+          }
+          if (!docs.length) continue;
+          const name = str(q.n) || sittingTitle || "שאלון";
+          exams.push({ name: name.slice(0, 80), docs });
+        }
+      }
+      if (!exams.length) continue;
+      terms.push({
+        title: str(t.h) || str(t.crumb),
+        year: str(t.year),
+        season: SEASONS[str(t.season)] ?? "",
+        note: notes.join(" · ").slice(0, 240) || undefined,
+        exams,
+      });
+    }
+    if (terms.length) out.push({ subject, url: str(raw.url) || "https://www.geva.co.il/bagrut/solutions/", terms });
+  }
+  return out;
+}
+
+export async function fetchGevaSubjects(): Promise<GevaSubject[]> {
+  const res = await fetch(GEVA_DATA_URL, { headers: { "User-Agent": "gmaster-student-app/1.0" }, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(`Geva ${res.status}`);
+  const subjects = parseGevaData(await res.text());
+  if (!subjects.length) throw new Error("no exams found");
+  return subjects;
 }

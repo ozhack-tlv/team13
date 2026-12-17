@@ -51,14 +51,48 @@ export interface ExamCalendar {
   note?: string;
 }
 
+export interface ClassList {
+  source: "live" | "saved";
+  fetchedAt: number;
+  /** class numbers per grade: { י: [1,2,3,4,5], יא: [...], יב: [...] } */
+  classes: Record<string, number[]>;
+}
+
 export interface GevaLink {
   subject: string;
   title: string;
   url: string;
 }
 
+/** One PDF on Yoel Geva's site (the questionnaire, the answers, or the full solution) */
+export interface GevaDoc {
+  label: string;
+  url: string;
+}
+
+export interface GevaExam {
+  /** questionnaire number / name as Geva lists it */
+  name: string;
+  docs: GevaDoc[];
+}
+
+export interface GevaTerm {
+  title: string;
+  year: string;
+  season: string;
+  note?: string;
+  exams: GevaExam[];
+}
+
+export interface GevaSubject {
+  subject: string;
+  url: string;
+  terms: GevaTerm[];
+}
+
 export interface GevaIndex {
   source: "live" | "static";
   fetchedAt: number;
   links: GevaLink[];
+  subjects: GevaSubject[];
 }

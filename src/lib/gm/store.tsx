@@ -2,6 +2,7 @@
 
 // App-wide state for gmaster, persisted in localStorage.
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QUESTIONS, type Question, type SkillId } from "@/data/gmasterData";
 import type { AiConfig, AnswerInput, GradeResult } from "./grader";
@@ -20,6 +21,35 @@ export type View =
   | "archive"
   | "space"
   | "studio";
+
+/** URL path of every screen */
+export const VIEW_PATHS: Record<View, string> = {
+  home: "/",
+  bank: "/bank",
+  workspace: "/workspace",
+  mastery: "/mastery",
+  study: "/study",
+  sim: "/simulation",
+  teacher: "/teacher",
+  assignment: "/assignment",
+  schedule: "/schedule",
+  archive: "/archive",
+  space: "/space",
+  studio: "/studio",
+};
+
+export function viewFromPath(pathname: string): View {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  const hit = (Object.keys(VIEW_PATHS) as View[]).find((v) => VIEW_PATHS[v] === clean);
+  return hit ?? "home";
+}
+
+/** Change the URL without a page load (Next.js syncs usePathname with pushState) */
+function navigate(url: string, replace = false) {
+  if (window.location.pathname + window.location.search === url) return;
+  if (replace) window.history.replaceState(null, "", url);
+  else window.history.pushState(null, "", url);
+}
 
 export interface Highlight {
   start: number;
@@ -152,13 +182,17 @@ function isQuestion(x: unknown): x is Question {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(EMPTY);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const pathname = usePathname();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [ai, setAiState] = useState<AiConfig | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
+  // The server renders one shared shell for all screens, so the screen is read from
+  // the address only after the browser has loaded (keeps server and browser HTML identical).
+  const view = ready ? viewFromPath(pathname) : "home";
   const toastId = useRef(0);
+  const assignmentQuery = useRef("");
 
   const toast = useCallback((text: string, kind: Toast["kind"] = "success") => {
     const id = ++toastId.current;
@@ -180,6 +214,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       /* corrupted storage – start fresh */
     }
     const params = new URLSearchParams(window.location.search);
+    const here = viewFromPath(window.location.pathname);
+    const openId = params.get("q");
+    if (here === "workspace" && openId) setActiveId(openId);
     const assign = params.get("assign");
     if (assign) {
       const extra = params.get("q");
@@ -191,9 +228,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           loaded = { ...loaded, customQuestions: [...loaded.customQuestions, ...fresh] };
         }
       }
+      assignmentQuery.current = window.location.search;
       const ids = assign.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
       setAssignment({ ids, title: params.get("t") ?? undefined });
-      setView("assignment");
+      // old links look like /?assign=…; the assignment screen lives at /assignment
+      if (here === "home") navigate(`${VIEW_PATHS.assignment}${window.location.search}`, true);
+    } else if (here === "assignment") {
+      navigate("/", true);
     }
     setData(loaded);
     setReady(true);
@@ -211,14 +252,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const questions = useMemo(() => [...QUESTIONS, ...data.customQuestions], [data.customQuestions]);
 
-  const go = useCallback((v: View) => {
-    setView(v);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  const go = useCallback(
+    (v: View) => {
+      let url = VIEW_PATHS[v];
+      if (v === "workspace" && activeId) url += `?q=${encodeURIComponent(activeId)}`;
+      // keep the assignment in the URL so a refresh (or sharing the address) keeps it
+      if (v === "assignment") url += assignmentQuery.current;
+      navigate(url);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [activeId],
+  );
   const openQuestion = useCallback((id: string) => {
     setActiveId(id);
-    setView("workspace");
+    navigate(`${VIEW_PATHS.workspace}?q=${encodeURIComponent(id)}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  // back / forward between two questions: follow the ?q= in the address
+  useEffect(() => {
+    const onPop = () => {
+      const q = new URLSearchParams(window.location.search).get("q");
+      if (viewFromPath(window.location.pathname) === "workspace" && q) setActiveId(q);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const setAttempt = useCallback((id: string, patch: Partial<Attempt>) => {
@@ -306,8 +364,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const closeAssignment = useCallback(() => {
     setAssignment(null);
-    window.history.replaceState(null, "", window.location.pathname);
-    setView("home");
+    assignmentQuery.current = "";
+    navigate("/", true);
   }, []);
 
   const setProfile = useCallback((p: Profile) => setData((d) => ({ ...d, profile: p })), []);

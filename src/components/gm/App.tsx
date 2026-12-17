@@ -105,16 +105,23 @@ function Shell() {
     if (!data.profile && view !== "assignment") setProfileOpen(true);
   }, [ready, data.profile, view, setProfileOpen]);
 
+  // moving between screens does not load a new page, so keep the tab title in sync
+  useEffect(() => {
+    if (!ready) return;
+    const label = view === "assignment" ? "משימה מהמורה" : NAV.find((n) => n.id === view)?.label;
+    document.title = view === "home" || !label ? "gmaster | תרגול חכם לבגרות במקצועות רבי-מלל" : `${label} · gmaster`;
+  }, [ready, view]);
+
   const navBtn = (n: NavItem, compact: boolean) => (
     <button
       key={n.id}
       onClick={() => go(n.id)}
-      aria-current={view === n.id ? "page" : undefined}
+      aria-current={ready && view === n.id ? "page" : undefined}
       className={
         compact
-          ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${view === n.id ? "bg-brand text-white" : "bg-white text-muted"}`
+          ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${ready && view === n.id ? "bg-brand text-white" : "bg-white text-muted"}`
           : `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold transition ${
-              view === n.id ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-brand-soft hover:text-brand"
+              ready && view === n.id ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-brand-soft hover:text-brand"
             }`
       }
     >

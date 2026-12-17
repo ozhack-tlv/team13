@@ -8,7 +8,7 @@ import type { TTCell, TTChange, TTChangeKind, Timetable } from "@/lib/gm/schoolT
 export const SHAHAF_BASE = "https://tichonoz.shahaf.site";
 
 // Known class ids (fallback if the class list cannot be read)
-const KNOWN_CLASSES: Record<string, number> = {
+export const KNOWN_CLASSES: Record<string, number> = {
   י1: 23, י2: 24, י3: 25, י4: 26, י5: 29,
   יא1: 30, יא2: 31, יא3: 32, יא4: 33, יא5: 36,
   יב1: 37, יב2: 38, יב3: 39, יב4: 40,
@@ -122,4 +122,26 @@ export async function fetchShahaf(grade: string, classNum: number): Promise<Time
   const parsed = parseTimetable(await res.text(), key);
   if (!parsed || parsed.hours.length === 0) throw new Error("could not parse timetable");
   return { ...parsed, source: "live", fetchedAt: Date.now() };
+}
+
+/** Class numbers per grade, e.g. { י: [1,2,3,4,5], יא: [...], יב: [...] } */
+export function groupClasses(labels: string[]): Record<string, number[]> {
+  const out: Record<string, number[]> = { י: [], יא: [], יב: [] };
+  for (const label of labels) {
+    const m = label.match(/^(יב|יא|י)(\d{1,2})$/);
+    if (m && !out[m[1]].includes(Number(m[2]))) out[m[1]].push(Number(m[2]));
+  }
+  for (const g of Object.keys(out)) out[g].sort((a, b) => a - b);
+  return out;
+}
+
+export async function fetchClassList(): Promise<Record<string, number[]>> {
+  const res = await fetch(`${SHAHAF_BASE}/?tab=timetable&mode=student`, {
+    headers: { "User-Agent": "gmaster-student-app/1.0", "Accept-Language": "he" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Shahaf ${res.status}`);
+  const grouped = groupClasses(Object.keys(parseClassList(await res.text())));
+  if (Object.values(grouped).every((list) => list.length === 0)) throw new Error("no classes found");
+  return grouped;
 }

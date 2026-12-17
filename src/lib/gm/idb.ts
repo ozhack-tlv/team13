@@ -33,9 +33,26 @@ export interface SavedExam {
   savedAt: number;
 }
 
-type StoreName = "folders" | "files" | "exams";
+/** A PDF file the student keeps on this device (the original file, viewable offline) */
+export interface SavedPdf {
+  id: string;
+  subject: string;
+  title: string;
+  /** e.g. "קיץ 2026 · שאלון 22261" */
+  meta: string;
+  /** what the file is: "צפייה בשאלון" / "צפייה בפתרונות" / … */
+  label: string;
+  /** link of the matching file on Yoel Geva's site, when it was added from there */
+  sourceUrl?: string;
+  fileName: string;
+  size: number;
+  blob: Blob;
+  savedAt: number;
+}
+
+export type StoreName = "folders" | "files" | "exams" | "pdfs";
 const DB_NAME = "gmaster";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -45,7 +62,7 @@ function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of ["folders", "files", "exams"] as StoreName[]) {
+      for (const s of ["folders", "files", "exams", "pdfs"] as StoreName[]) {
         if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: "id" });
       }
     };

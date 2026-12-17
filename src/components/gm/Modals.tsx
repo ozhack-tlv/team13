@@ -174,7 +174,7 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
                 onClick={async () => {
                   resetAll();
                   try {
-                    await Promise.all([idb.clear("folders"), idb.clear("files"), idb.clear("exams")]);
+                    await Promise.all([idb.clear("folders"), idb.clear("files"), idb.clear("exams"), idb.clear("pdfs")]);
                     notifySpaceChange();
                   } catch {
                     /* ignore */

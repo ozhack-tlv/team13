@@ -1,8 +1,9 @@
 "use client";
 
 import { Check, Filter, FilterX, UserRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { classLabel, GRADES, PROFILE_SUBJECTS, type Grade, type Profile, type ProfileSubject } from "@/lib/gm/profile";
+import type { ClassList } from "@/lib/gm/schoolTypes";
 import { useStore } from "@/lib/gm/store";
 import { btn, input, Modal } from "./ui";
 
@@ -21,6 +22,42 @@ export function ProfileModal() {
   );
 }
 
+const CLASSES_KEY = "gmaster:classes:v1";
+
+/** Which classes exist in each grade, checked against the school's Shahaf site */
+function useClassList() {
+  const [list, setList] = useState<ClassList | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/shahaf-classes")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: ClassList) => {
+        if (!alive) return;
+        setList(d);
+        try {
+          localStorage.setItem(CLASSES_KEY, JSON.stringify(d));
+        } catch {
+          /* storage full */
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        try {
+          const raw = localStorage.getItem(CLASSES_KEY);
+          if (raw) setList(JSON.parse(raw));
+          else setFailed(true);
+        } catch {
+          setFailed(true);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return { list, failed };
+}
+
 function ProfileForm({ onDone }: { onDone: () => void }) {
   const { data, setProfile, toast } = useStore();
   const p = data.profile;
@@ -29,11 +66,15 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
   const [classNum, setClassNum] = useState<number | null>(p?.classNum ?? null);
   const [subjects, setSubjects] = useState<ProfileSubject[]>(p?.subjects ?? ["אזרחות", "היסטוריה", "ספרות", "תנ״ך", "לשון"]);
   const [tried, setTried] = useState(false);
+  const { list, failed } = useClassList();
+  // classes of the chosen grade; if the school list is unavailable, fall back to 1–12
+  const gradeClasses = grade ? (list?.classes[grade] ?? (failed ? Array.from({ length: 12 }, (_, i) => i + 1) : null)) : null;
+  const classValid = !!classNum && (!gradeClasses || gradeClasses.includes(classNum));
 
   const errors = {
     name: name.trim().length < 2,
     grade: !grade,
-    classNum: !classNum,
+    classNum: !classValid,
     subjects: subjects.length === 0,
   };
   const invalid = Object.values(errors).some(Boolean);
@@ -42,7 +83,7 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
 
   const save = () => {
     setTried(true);
-    if (invalid || !grade || !classNum) {
+    if (invalid || !grade || !classNum || !classValid) {
       toast("השלימו את כל השדות המסומנים", "error");
       return;
     }
@@ -86,25 +127,42 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
       <div>
         <div className="mb-2 flex items-center justify-between">
           <p className={`text-sm font-semibold ${tried && errors.classNum ? "text-bad" : ""}`}>מספר כיתה{tried && errors.classNum && " – בחרו כיתה"}</p>
-          {grade && classNum && (
+          {grade && classNum && classValid && (
             <span className="rounded-full bg-marker px-3 py-0.5 font-display text-sm font-bold">{classLabel({ grade, classNum })}</span>
           )}
         </div>
-        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setClassNum(n)}
-              aria-pressed={classNum === n}
-              className={`rounded-lg border py-2 font-semibold transition ${
-                classNum === n ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand/40"
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
+        {!grade ? (
+          <p className="rounded-xl border border-dashed border-line px-4 py-3 text-sm text-muted">בחרו קודם שכבה, ונציג את הכיתות שיש בה.</p>
+        ) : !gradeClasses ? (
+          <div className="flex gap-1.5" aria-label="טוען את רשימת הכיתות">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-10 flex-1 animate-pulse rounded-lg bg-line/60" />
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6">
+              {gradeClasses.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setClassNum(n)}
+                  aria-pressed={classNum === n}
+                  className={`rounded-lg border py-2 font-semibold transition ${
+                    classNum === n ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand/40"
+                  }`}
+                >
+                  {classLabel({ grade, classNum: n })}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">
+              {failed && !list
+                ? "לא הצלחנו לבדוק מול שחף אילו כיתות יש בשכבה, אז מוצגות כל האפשרויות."
+                : `בשכבת ${GRADES.find((g) => g.id === grade)?.label ?? grade} יש ${gradeClasses.length} כיתות לפי מערכת שחף${list?.source === "saved" ? " (רשימה שמורה, שחף לא זמין כרגע)" : ""}.`}
+            </p>
+          </>
+        )}
       </div>
 
       <div>
