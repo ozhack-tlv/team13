@@ -12,7 +12,7 @@ export function Teacher() {
   const [tab, setTab] = useState<Tab>("add");
   return (
     <div>
-      <SectionTitle kicker="מצב מורה והוספת שאלות" title="בונים תרגול לכיתה" sub="הוסיפו שאלות משלכם, שלחו משימה בקישור, וראו איפה הכיתה מתקשה." />
+      <SectionTitle kicker="כלי מורים" title="בונים תרגול לכיתה" sub="הוסיפו שאלות משלכם, שלחו משימה בקישור, וראו איפה הכיתה מתקשה." />
       <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto">
         {(
           [
@@ -117,7 +117,7 @@ function AddQuestion() {
       custom: true,
     };
     addQuestion(q);
-    toast("השאלה פורסמה במאגר! 🎉");
+    toast("השאלה נוספה למאגר");
     setTopic("");
     setSource("");
     setPrompt("");

@@ -1,30 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Frank_Ruhl_Libre, Heebo } from "next/font/google";
+import { Heebo, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-// body text: Heebo · headings: Frank Ruhl Libre (a Hebrew serif, fits text-heavy subjects)
+// Heebo for Hebrew and English text · JetBrains Mono for hours, rooms and questionnaire codes
 const body = Heebo({ subsets: ["hebrew", "latin"], variable: "--font-body", display: "swap" });
-const heading = Frank_Ruhl_Libre({ subsets: ["hebrew", "latin"], variable: "--font-heading", display: "swap" });
+const code = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "gmaster | תרגול חכם לבגרות במקצועות רבי-מלל",
+  title: "ממוקד | כל מה שצריך לבגרות, במקום אחד",
   description:
-    "ג׳י מאסטר – תרגול לבגרות באזרחות, היסטוריה, ספרות, תנ״ך ולשון. בדיקה לפי מחוון, משוב מיידי, מפת שליטה אישית ומתכונות בתנאי בגרות.",
-  applicationName: "gmaster",
-  keywords: ["בגרות", "אזרחות", "היסטוריה", "ספרות", "תנ״ך", "לשון", "מחוון", "תרגול"],
+    "ממוקד (Memukad) – מערכת השעות של תיכון עוז, ארכיון בגרויות, הסיכומים שלכם וכלי תרגול, במקום אחד. Everything you need for Bagrut, in one focused workspace.",
+  applicationName: "ממוקד",
+  keywords: ["בגרות", "ממוקד", "Memukad", "מערכת שעות", "ארכיון בגרויות", "תרגול"],
   openGraph: {
-    title: "gmaster | תרגול חכם לבגרות במקצועות רבי-מלל",
-    description: "תרגול לבגרות שיודע בדיוק איפה אתם מאבדים נקודות.",
+    title: "ממוקד | כל מה שצריך לבגרות, במקום אחד",
+    description: "מערכת שעות, ארכיון בגרויות, סיכומים ותרגול לבגרות, במקום אחד.",
     locale: "he_IL",
     type: "website",
   },
 };
 
-export const viewport: Viewport = { themeColor: "#0c5a6b" };
+export const viewport: Viewport = { themeColor: "#f8fafc" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={`h-full antialiased ${body.variable} ${heading.variable}`}>
+    <html lang="he" dir="rtl" className={`h-full antialiased ${body.variable} ${code.variable}`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

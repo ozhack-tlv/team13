@@ -10,8 +10,8 @@ export function AssignmentView() {
     return (
       <Card className="p-8 text-center">
         <p className="mb-4">אין משימה פעילה.</p>
-        <button onClick={() => go("home")} className={btn.primary}>
-          לדף הראשי
+        <button onClick={() => go("dashboard")} className={btn.primary}>
+          ללוח הבקרה
         </button>
       </Card>
     );
@@ -25,12 +25,12 @@ export function AssignmentView() {
   return (
     <div className="mx-auto max-w-3xl">
       <Card className="mb-6 overflow-hidden">
-        <div className="bg-gradient-to-l from-brand to-[#3354e0] p-6 text-white">
-          <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
+        <div className="border-b border-line p-6">
+          <p className="mb-2 inline-flex items-center gap-2 rounded-md bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand">
             <ClipboardList className="size-4" /> משימה מהמורה
           </p>
           <h1 className="text-2xl font-bold sm:text-3xl">{assignment.title || "משימת תרגול לבגרות"}</h1>
-          <p className="mt-1 text-white/80">
+          <p className="mt-1 text-muted">
             {qs.length} שאלות · {qs.reduce((s, q) => s + q.points, 0)} נק׳
           </p>
         </div>

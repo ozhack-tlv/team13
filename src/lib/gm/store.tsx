@@ -1,6 +1,6 @@
 "use client";
 
-// App-wide state for gmaster, persisted in localStorage.
+// App-wide state, persisted in localStorage (and in the account, see Account.tsx).
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import type { Profile } from "./profile";
 
 export type View =
   | "home"
+  | "dashboard"
   | "bank"
   | "workspace"
   | "mastery"
@@ -20,12 +21,12 @@ export type View =
   | "schedule"
   | "archive"
   | "space"
-  | "studio"
-  | "settings";
+  | "studio";
 
 /** URL path of every screen */
 export const VIEW_PATHS: Record<View, string> = {
   home: "/",
+  dashboard: "/dashboard",
   bank: "/bank",
   workspace: "/workspace",
   mastery: "/mastery",
@@ -37,7 +38,6 @@ export const VIEW_PATHS: Record<View, string> = {
   archive: "/archive",
   space: "/space",
   studio: "/studio",
-  settings: "/settings",
 };
 
 export function viewFromPath(pathname: string): View {
@@ -148,8 +148,6 @@ interface Ctx {
   toggleStudy: (id: string) => void;
   /** Subjects to filter by, or null when showing everything */
   filterSubjects: string[] | null;
-  profileOpen: boolean;
-  setProfileOpen: (v: boolean) => void;
   /** current address path, e.g. "/archive/history/2026-summer/22381" */
   path: string;
   /** go to an address inside the app without reloading */
@@ -226,7 +224,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [ai, setAiState] = useState<AiConfig | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [profileOpen, setProfileOpen] = useState(false);
   // The server renders one shared shell for all screens, so the screen is read from
   // the address only after the browser has loaded (keeps server and browser HTML identical).
   const view = ready ? viewFromPath(pathname) : "home";
@@ -269,11 +266,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       assignmentQuery.current = window.location.search;
       const ids = assign.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+      // the shell moves a signed-in student from "/?assign=…" to /assignment (see App.tsx)
       setAssignment({ ids, title: params.get("t") ?? undefined });
-      // old links look like /?assign=…; the assignment screen lives at /assignment
-      if (here === "home") navigate(`${VIEW_PATHS.assignment}${window.location.search}`, true);
     } else if (here === "assignment") {
-      navigate("/", true);
+      navigate(VIEW_PATHS.dashboard, true);
     }
     setData(loaded);
     setReady(true);
@@ -404,7 +400,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const closeAssignment = useCallback(() => {
     setAssignment(null);
     assignmentQuery.current = "";
-    navigate("/", true);
+    navigate(VIEW_PATHS.dashboard, true);
   }, []);
 
   const goTo = useCallback((url: string, replace = false) => {
@@ -462,8 +458,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setShowAll,
     toggleStudy,
     filterSubjects,
-    profileOpen,
-    setProfileOpen,
     path: ready ? pathname : "/",
     goTo,
     mergeRemote,

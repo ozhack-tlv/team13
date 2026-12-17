@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Question, SkillId } from "@/data/gmasterData";
 import { SKILLS } from "@/data/gmasterData";
+import { useAccount } from "./Account";
 import { answerText, gradeLocal, gradeWithAI, type AnswerInput, type GradeResult } from "@/lib/gm/grader";
 import { emptyAnswer, useStore, type Highlight } from "@/lib/gm/store";
 import { btn, Card, ProgressBar, ScoreRing, SectionTitle, STATUS_ICON, STATUS_STYLE, SubjectChip, SUBJECT_STYLE, Tag } from "./ui";
@@ -30,7 +31,7 @@ const BOX_HINTS = [
   "צטטו מהקטע במירכאות והסבירו כיצד הציטוט מבטא את המושג.",
 ];
 
-export function Workspace({ onOpenAi }: { onOpenAi: () => void }) {
+export function Workspace() {
   const { questions, activeId, openQuestion, go, data } = useStore();
   const q = questions.find((x) => x.id === activeId);
 
@@ -51,12 +52,13 @@ export function Workspace({ onOpenAi }: { onOpenAi: () => void }) {
       </div>
     );
   }
-  return <Solver key={q.id} q={q} onOpenAi={onOpenAi} />;
+  return <Solver key={q.id} q={q} />;
 }
 
 type MobileTab = "question" | "answer" | "feedback";
 
-function Solver({ q, onOpenAi }: { q: Question; onOpenAi: () => void }) {
+function Solver({ q }: { q: Question }) {
+  const { openAi: onOpenAi } = useAccount();
   const { data, setAttempt, recordResult, ai, toast, questions, openQuestion, go, assignment } = useStore();
   const attempt = data.attempts[q.id];
   const [answer, setAnswer] = useState<AnswerInput>(attempt?.answer ?? emptyAnswer());
@@ -301,7 +303,7 @@ function Solver({ q, onOpenAi }: { q: Question; onOpenAi: () => void }) {
       </div>
       <button onClick={onOpenAi} className="flex items-center justify-center gap-1.5 text-xs text-muted hover:text-brand">
         <Sparkles className="size-3.5" />
-        {ai ? `הבדיקה מתבצעת עם ${ai.provider === "openai" ? "OpenAI" : "Gemini"} (${ai.model})` : "הבדיקה מתבצעת עם הבודק המובנה · חיבור AI אמיתי (אופציונלי)"}
+        {ai ? `הבדיקה מתבצעת עם ${ai.provider === "openai" ? "OpenAI" : "Gemini"} (${ai.model})` : "הבדיקה מתבצעת עם הבודק המובנה · אפשר לחבר מודל שפה"}
       </button>
     </Card>
   );

@@ -129,7 +129,7 @@ export function parseGevaData(js: string): GevaSubject[] {
 }
 
 export async function fetchGevaSubjects(): Promise<GevaSubject[]> {
-  const res = await fetch(GEVA_DATA_URL, { headers: { "User-Agent": "gmaster-student-app/1.0" }, signal: AbortSignal.timeout(10000) });
+  const res = await fetch(GEVA_DATA_URL, { headers: { "User-Agent": "memukad-student-app/1.0" }, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`Geva ${res.status}`);
   const subjects = parseGevaData(await res.text());
   if (!subjects.length) throw new Error("no exams found");

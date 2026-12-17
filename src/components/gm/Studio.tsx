@@ -41,13 +41,25 @@ import {
 } from "@/lib/gm/studioGen";
 import { useSpace } from "@/lib/gm/useSpace";
 import { FOLDER_COLORS } from "./MySpace";
+import { STUDIO_PICK_KEY, type StudioPick } from "./StudioBar";
 import { btn, Card, scoreColor, SectionTitle } from "./ui";
 
 // event handlers only (kept outside components for the React purity lint)
 const nowMs = () => Date.now();
 
 type Gen = "cards" | "quiz" | "slides";
-const RESULTS_KEY = "gmaster:studio:v1";
+
+/** items chosen in the archive / personal space, with the action picked there */
+function readPick(): StudioPick | null {
+  try {
+    const raw = sessionStorage.getItem(STUDIO_PICK_KEY);
+    const pick = raw ? (JSON.parse(raw) as StudioPick) : null;
+    return pick && Array.isArray(pick.ids) && pick.ids.length ? pick : null;
+  } catch {
+    return null;
+  }
+}
+const RESULTS_KEY = "gmaster:studio:v1"; // storage key kept from the old name
 
 interface Results {
   cards?: GenResult<GenCard>;
@@ -58,11 +70,13 @@ interface Results {
 export function Studio() {
   const { ai, toast, go } = useStore();
   const { folders, files, exams, ready } = useSpace();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pick] = useState(readPick);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(pick?.ids ?? []));
+  const autoGen = useRef<Gen | null>(pick?.gen ?? null);
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<Gen | null>(null);
   const [results, setResults] = useState<Results>({});
-  const [tab, setTab] = useState<Gen>("cards");
+  const [tab, setTab] = useState<Gen>(pick?.gen ?? "cards");
   const [useAi, setUseAi] = useState(true);
 
   useEffect(() => {
@@ -129,7 +143,7 @@ export function Studio() {
         items = g === "cards" ? await aiFlashcards(chosen, ai) : g === "quiz" ? await aiQuiz(chosen, ai) : await aiSlides(chosen, ai);
         engine = "ai";
       } catch {
-        toast("ה-AI לא הצליח – יצרנו עם המנוע המובנה", "error");
+        toast("המודל לא הצליח, אז יצרנו עם המנוע המובנה", "error");
       }
     }
     if (engine === "local") {
@@ -147,12 +161,22 @@ export function Studio() {
     toast(g === "cards" ? `נוצרו ${items.length} כרטיסיות` : g === "quiz" ? `נוצר בוחן של ${items.length} שאלות` : `נוצרה מצגת של ${items.length} שקפים`);
   };
 
+  // arrived from the action bar: create right away from the chosen items
+  useEffect(() => {
+    if (!ready || !autoGen.current) return;
+    const g = autoGen.current;
+    autoGen.current = null;
+    sessionStorage.removeItem(STUDIO_PICK_KEY);
+    void generate(g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the saved sources have loaded
+  }, [ready]);
+
   const noSources = ready && allSources.length === 0;
 
   return (
     <div>
       <SectionTitle
-        kicker="סטודיו למידה (NotebookLM)"
+        kicker="סטודיו למידה"
         title="הופכים את החומרים שלכם לחומרי תרגול"
         sub="בחרו מקורות – בגרויות שמורות וקבצים מהמרחב – וצרו בלחיצה כרטיסיות, בוחן או מצגת שמבוססים רק עליהם."
       />
@@ -267,7 +291,7 @@ export function Studio() {
                   key={g}
                   onClick={() => generate(g)}
                   disabled={!!busy}
-                  className="group rounded-2xl border border-line bg-white p-4 text-start transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md disabled:opacity-60"
+                  className="group rounded-xl border border-line bg-white p-4 text-start transition hover:border-brand disabled:opacity-60"
                 >
                   <span className="mb-2 grid size-10 place-items-center rounded-xl bg-brand-soft text-brand group-hover:bg-brand group-hover:text-white">
                     {busy === g ? <Loader2 className="size-5 animate-spin" /> : <Icon className="size-5" />}
@@ -285,7 +309,7 @@ export function Studio() {
                   יצירה עם {ai.provider === "openai" ? "OpenAI" : "Gemini"} (אם ייכשל – המנוע המובנה)
                 </label>
               ) : (
-                <span>מנוע מובנה: חילוץ הגדרות ומושגי מפתח מהטקסט, בלי אינטרנט. לתוצאות עשירות יותר חברו AI בכפתור למעלה.</span>
+                <span>מנוע מובנה: חילוץ הגדרות ומושגי מפתח מהטקסט, בלי אינטרנט. אפשר לחבר מודל שפה דרך החשבון שלכם (השם למעלה).</span>
               )}
             </div>
 
@@ -483,11 +507,11 @@ function QuizView({ questions }: { questions: GenQuestion[] }) {
 // ---------- slides ----------
 
 const SLIDE_BG: Record<NonNullable<GenSlide["kind"]>, string> = {
-  title: "bg-gradient-to-br from-brand to-[#3354e0] text-white",
+  title: "bg-brand text-white",
   content: "bg-white",
   definitions: "bg-marker-soft",
-  question: "bg-violet-50",
-  summary: "bg-green-50",
+  question: "bg-paper",
+  summary: "bg-brand-soft",
 };
 
 function SlideFace({ slide, index, total, big = false }: { slide: GenSlide; index: number; total: number; big?: boolean }) {
@@ -495,7 +519,7 @@ function SlideFace({ slide, index, total, big = false }: { slide: GenSlide; inde
   return (
     <div dir="rtl" className={`flex aspect-video w-full flex-col rounded-2xl border border-line p-[5%] ${SLIDE_BG[kind]}`}>
       <h3 className={`font-display font-bold ${big ? "text-[clamp(1.5rem,4vw,3.5rem)]" : "text-lg"} ${kind === "title" ? "my-auto text-center" : "mb-[3%]"}`}>
-        {kind !== "title" && <span className="gm-underline">{slide.title}</span>}
+        {kind !== "title" && slide.title}
         {kind === "title" && slide.title}
       </h3>
       <ul className={`flex flex-col ${big ? "gap-[2%] text-[clamp(1rem,2.2vw,1.9rem)]" : "gap-1 text-xs"} ${kind === "title" ? "items-center text-center opacity-90" : ""}`}>
@@ -524,17 +548,17 @@ function SlidesView({ slides }: { slides: GenSlide[] }) {
       )
       .join("\n");
     const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(slides[0]?.title ?? "מצגת למידה")}</title><style>
-body{margin:0;font-family:Heebo,Arial,sans-serif;background:#eee;color:#142a30}
-section{width:960px;max-width:94vw;aspect-ratio:16/9;margin:24px auto;background:#fff;border-radius:16px;padding:48px;box-sizing:border-box;position:relative;box-shadow:0 2px 8px #0002;page-break-after:always}
-section.title{background:linear-gradient(135deg,#0c5a6b,#127c92);color:#fff;display:flex;flex-direction:column;justify-content:center;text-align:center}
-section.definitions{background:#fff6bf}section.question{background:#f5f3ff}section.summary{background:#f0fdf4}
+body{margin:0;font-family:Heebo,Arial,sans-serif;background:#f8fafc;color:#0f172a}
+section{width:960px;max-width:94vw;aspect-ratio:16/9;margin:24px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:48px;box-sizing:border-box;position:relative;page-break-after:always}
+section.title{background:#2563eb;color:#fff;display:flex;flex-direction:column;justify-content:center;text-align:center}
+section.definitions{background:#dbeafe}section.question{background:#f8fafc}section.summary{background:#eff6ff}
 h2{font-size:36px;margin:0 0 24px}li{font-size:22px;margin:10px 0}.title ul{list-style:none;padding:0}.n{position:absolute;bottom:16px;left:24px;opacity:.5}
-@media print{body{background:#fff}section{box-shadow:none;margin:0 auto}}
+@media print{body{background:#fff}section{border:0;margin:0 auto}}
 </style></head><body>${body}</body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "gmaster-מצגת-למידה.html";
+    a.download = "memukad-מצגת-למידה.html";
     a.click();
     URL.revokeObjectURL(url);
   };

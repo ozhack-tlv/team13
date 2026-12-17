@@ -2,273 +2,262 @@
 
 import {
   Archive as ArchiveIcon,
-  BookOpen,
   CalendarDays,
   CheckCircle2,
   ClipboardList,
-  Database,
   FolderOpen,
   GraduationCap,
-  Home,
   Info,
   Layers,
-  Library,
-  Map as MapIcon,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
   PenLine,
-  Settings as SettingsIcon,
-  Sparkles,
-  Timer,
-  UserRound,
   XCircle,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { classLabel } from "@/lib/gm/profile";
-import { StoreProvider, useStore, type View } from "@/lib/gm/store";
-import { AiModal, DataModal } from "./Modals";
-import { Landing } from "./Landing";
-import { QuestionBank } from "./QuestionBank";
-import { Workspace } from "./Workspace";
-import { Mastery } from "./Mastery";
-import { Study } from "./Study";
-import { Simulation } from "./Simulation";
-import { Teacher } from "./Teacher";
-import { AssignmentView } from "./AssignmentView";
-import { ProfileModal } from "./Profile";
-import { AccountButton, AccountProvider, useAccount } from "./Account";
-import { Settings } from "./Settings";
-import { Schedule } from "./Schedule";
+import { useEffect } from "react";
+import { authClient } from "@/lib/auth/client";
+import { StoreProvider, useStore, VIEW_PATHS, type View } from "@/lib/gm/store";
+import { AccountProvider, useAccount, UserChip } from "./Account";
 import { Archive } from "./Archive";
+import { AssignmentView } from "./AssignmentView";
+import { Dashboard } from "./Dashboard";
+import { Landing } from "./Landing";
+import { Mastery } from "./Mastery";
 import { MySpace } from "./MySpace";
+import { ProfileForm } from "./Profile";
+import { QuestionBank } from "./QuestionBank";
+import { Schedule } from "./Schedule";
+import { Simulation } from "./Simulation";
 import { Studio } from "./Studio";
+import { Study } from "./Study";
+import { Teacher } from "./Teacher";
+import { btn, Card, Mark, Wordmark } from "./ui";
+import { Workspace } from "./Workspace";
 
 interface NavItem {
   id: View;
   label: string;
-  short: string;
   icon: React.ElementType;
 }
 
-const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
-  {
-    title: "תרגול",
-    items: [
-      { id: "home", label: "ראשי", short: "ראשי", icon: Home },
-      { id: "bank", label: "מאגר שאלות", short: "מאגר", icon: Library },
-      { id: "workspace", label: "סביבת פתרון", short: "פתרון", icon: PenLine },
-      { id: "sim", label: "מתכונת", short: "מתכונת", icon: Timer },
-      { id: "mastery", label: "מפת שליטה", short: "שליטה", icon: MapIcon },
-    ],
-  },
-  {
-    title: "חומרי לימוד",
-    items: [
-      { id: "study", label: "סיכומים ומושגון", short: "מושגון", icon: BookOpen },
-      { id: "archive", label: "ארכיון בגרויות", short: "ארכיון", icon: ArchiveIcon },
-      { id: "space", label: "המרחב האישי", short: "המרחב", icon: FolderOpen },
-      { id: "studio", label: "סטודיו למידה", short: "סטודיו", icon: Layers },
-    ],
-  },
-  {
-    title: "בית הספר",
-    items: [
-      { id: "schedule", label: "מערכת ותוכנית למידה", short: "מערכת", icon: CalendarDays },
-      { id: "teacher", label: "מצב מורה", short: "מורה", icon: GraduationCap },
-      { id: "settings", label: "הגדרות", short: "הגדרות", icon: SettingsIcon },
-    ],
-  },
+const NAV: NavItem[] = [
+  { id: "dashboard", label: "לוח בקרה", icon: LayoutDashboard },
+  { id: "schedule", label: "מערכת", icon: CalendarDays },
+  { id: "archive", label: "בגרויות", icon: ArchiveIcon },
+  { id: "space", label: "המרחב שלי", icon: FolderOpen },
+  { id: "studio", label: "סטודיו", icon: Layers },
+  { id: "bank", label: "תרגול", icon: PenLine },
 ];
-const NAV = NAV_GROUPS.flatMap((g) => g.items);
+const TEACHER_ITEM: NavItem = { id: "teacher", label: "מורים", icon: GraduationCap };
+const ASSIGNMENT_ITEM: NavItem = { id: "assignment", label: "משימה", icon: ClipboardList };
 
-export function Logo({ onClick }: { onClick?: () => void }) {
-  return (
-    <button onClick={onClick} className="flex items-center gap-2.5" aria-label="gmaster – לדף הראשי">
-      <span className="relative grid size-10 place-items-center rounded-full bg-brand text-white">
-        <span className="absolute -end-0.5 -top-0.5 size-3.5 rounded-full bg-marker ring-2 ring-paper" />
-        <span dir="ltr" className="-mt-1 font-display text-2xl font-bold italic">
-          g
-        </span>
-      </span>
-      <span className="text-start leading-none">
-        <span dir="ltr" className="block font-display text-xl font-bold tracking-tight">
-          g<span className="text-brand">·</span>master
-        </span>
-        <span className="mt-0.5 block text-[11px] text-muted">לומדים לכתוב תשובה מלאה</span>
-      </span>
-    </button>
-  );
+// the practice screens share one rail item and a row of tabs
+const PRACTICE: { id: View; label: string }[] = [
+  { id: "bank", label: "מאגר שאלות" },
+  { id: "sim", label: "מתכונת" },
+  { id: "mastery", label: "מפת שליטה" },
+  { id: "study", label: "סיכומים ומושגון" },
+];
+const PRACTICE_VIEWS: View[] = ["bank", "workspace", "sim", "mastery", "study"];
+
+const TITLES: Record<View, string> = {
+  home: "",
+  dashboard: "לוח בקרה",
+  schedule: "מערכת ותוכנית למידה",
+  archive: "ארכיון בגרויות",
+  space: "המרחב שלי",
+  studio: "סטודיו למידה",
+  bank: "מאגר שאלות",
+  workspace: "סביבת פתרון",
+  sim: "מתכונת",
+  mastery: "מפת שליטה",
+  study: "סיכומים ומושגון",
+  teacher: "כלי מורים",
+  assignment: "משימה מהמורה",
+};
+
+/** the assignment part of the address (a link a teacher shared), without anything else */
+function assignmentQuery(): string {
+  const from = new URLSearchParams(window.location.search);
+  const keep = new URLSearchParams();
+  for (const k of ["assign", "q", "t"]) {
+    const v = from.get(k);
+    if (v) keep.set(k, v);
+  }
+  const s = keep.toString();
+  return s ? `?${s}` : "";
 }
 
 function Shell() {
-  const { view, go, ready, ai, toasts, dismissToast, assignment, data, setProfileOpen } = useStore();
-  const [aiOpen, setAiOpen] = useState(false);
-  const [dataOpen, setDataOpen] = useState(false);
-  const onboarded = useRef(false);
+  const { view, go, goTo, ready, assignment, data } = useStore();
+  const { user, pending, sync, role } = useAccount();
 
-  // first visit: open the profile onboarding once.
-  // For a signed-in user we first wait for the account's data, which may already hold a profile.
-  const account = useAccount();
-  const accountLoading = account.pending || (!!account.user && (account.sync === "off" || account.sync === "loading"));
+  const booting = !ready || pending;
+  const signedIn = !!user;
+  // after sign-in we wait for the account's data (profile) and role before showing anything
+  const accountLoading = signedIn && (sync === "off" || sync === "loading");
+  const teacherBlocked = view === "teacher" && role !== "teacher";
+
+  // Access rules in the browser (the server enforces the same in src/proxy.ts):
+  // signed out → only the landing page; signed in → never the landing page; teacher tools → teachers only.
   useEffect(() => {
-    if (!ready || accountLoading || onboarded.current) return;
-    onboarded.current = true;
-    if (!data.profile && view !== "assignment" && view !== "settings") setProfileOpen(true);
-  }, [ready, accountLoading, data.profile, view, setProfileOpen]);
+    if (booting) return;
+    if (!signedIn) {
+      if (view !== "home") goTo(view === "assignment" ? `/${assignmentQuery()}` : "/", true);
+      return;
+    }
+    if (view === "home") goTo(assignment ? `${VIEW_PATHS.assignment}${assignmentQuery()}` : VIEW_PATHS.dashboard, true);
+    else if (teacherBlocked && !accountLoading) goTo(VIEW_PATHS.dashboard, true);
+  }, [booting, signedIn, view, assignment, teacherBlocked, accountLoading, goTo]);
 
   // moving between screens does not load a new page, so keep the tab title in sync
   useEffect(() => {
-    if (!ready) return;
-    const label = view === "assignment" ? "משימה מהמורה" : NAV.find((n) => n.id === view)?.label;
-    document.title = view === "home" || !label ? "gmaster | תרגול חכם לבגרות במקצועות רבי-מלל" : `${label} · gmaster`;
-  }, [ready, view]);
+    if (booting) return;
+    document.title = signedIn && TITLES[view] ? `${TITLES[view]} · ממוקד` : "ממוקד | כל מה שצריך לבגרות, במקום אחד";
+  }, [booting, signedIn, view]);
 
-  const navBtn = (n: NavItem, compact: boolean) => (
-    <button
-      key={n.id}
-      onClick={() => go(n.id)}
-      aria-current={ready && view === n.id ? "page" : undefined}
-      className={
-        compact
-          ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${ready && view === n.id ? "bg-ink text-paper" : "bg-card text-muted"}`
-          : `flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-start text-sm font-semibold transition ${
-              ready && view === n.id ? "bg-ink text-paper" : "text-muted hover:bg-brand-soft hover:text-brand"
-            }`
-      }
-    >
-      <n.icon className="size-4 shrink-0" />
-      {compact ? (
-        <>
-          <span className="sm:hidden">{n.short}</span>
-          <span className="hidden sm:inline">{n.label}</span>
-        </>
-      ) : (
-        n.label
-      )}
-    </button>
-  );
+  if (booting) return <Loading />;
+  if (!signedIn) return <Landing />;
+  if (accountLoading || view === "home" || teacherBlocked) return <Loading />;
+  if (!data.profile) return <Onboarding name={user.name} />;
 
-  const assignmentBtn = (compact: boolean) =>
-    assignment && (
-      <button
-        onClick={() => go("assignment")}
-        className={
-          compact
-            ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold ${view === "assignment" ? "bg-marker text-ink" : "bg-marker-soft text-ink"}`
-            : `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold ${view === "assignment" ? "bg-marker text-ink" : "bg-marker-soft text-ink hover:brightness-95"}`
-        }
-      >
-        <ClipboardList className="size-4" />
-        משימה מהמורה
-      </button>
-    );
+  const items = [...NAV, ...(role === "teacher" ? [TEACHER_ITEM] : []), ...(assignment ? [ASSIGNMENT_ITEM] : [])];
+  const inPractice = PRACTICE_VIEWS.includes(view);
+  const isActive = (id: View) => (id === "bank" ? inPractice : view === id);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3">
-          <Logo onClick={() => go("home")} />
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setProfileOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-muted transition hover:bg-brand-soft hover:text-brand"
-              title="פרופיל והגדרות"
-            >
-              <UserRound className="size-4" />
-              {data.profile ? (
-                <>
-                  <span className="hidden max-w-28 truncate md:inline">{data.profile.name}</span>
-                  <span className="rounded-full bg-marker px-2 py-0.5 text-xs font-bold text-ink">{classLabel(data.profile)}</span>
-                </>
-              ) : (
-                <span className="hidden sm:inline">פרופיל והגדרות</span>
-              )}
-            </button>
-            <AccountButton />
-            <button
-              onClick={() => setAiOpen(true)}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${
-                ai ? "bg-green-50 text-ok" : "text-muted hover:bg-brand-soft hover:text-brand"
-              }`}
-              title="חיבור AI אמיתי (אופציונלי)"
-            >
-              <Sparkles className="size-4" />
-              <span className="hidden sm:inline">{ai ? "AI מחובר" : "חיבור AI"}</span>
-            </button>
-            <button
-              onClick={() => setDataOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-muted transition hover:bg-brand-soft hover:text-brand"
-              title="ייצוא / ייבוא נתונים"
-            >
-              <Database className="size-4" />
-              <span className="hidden sm:inline">גיבוי</span>
-            </button>
-          </div>
-        </div>
-        {/* tablet / mobile nav */}
-        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line px-3 py-2 xl:hidden" aria-label="ניווט">
-          {NAV.map((n) => navBtn(n, true))}
-          {assignmentBtn(true)}
-        </nav>
-      </header>
-
-      <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-6 px-4">
-        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] w-56 shrink-0 overflow-y-auto py-6 xl:block" aria-label="ניווט ראשי">
-          {assignment && <div className="mb-4">{assignmentBtn(false)}</div>}
-          {NAV_GROUPS.map((g) => (
-            <div key={g.title} className="mb-5">
-              <p className="mb-1.5 px-3 text-xs font-bold tracking-wide text-muted/80">{g.title}</p>
-              <div className="flex flex-col gap-0.5">{g.items.map((n) => navBtn(n, false))}</div>
-            </div>
-          ))}
-        </aside>
-
-      <main className="min-w-0 flex-1 py-6 sm:py-8">
-        {!ready ? (
-          <div className="grid h-64 place-items-center text-muted">טוען…</div>
-        ) : (
-          <div key={view} className="gm-enter">
-            {view === "home" && <Landing />}
-            {view === "bank" && <QuestionBank />}
-            {view === "workspace" && <Workspace onOpenAi={() => setAiOpen(true)} />}
-            {view === "mastery" && <Mastery />}
-            {view === "study" && <Study />}
-            {view === "sim" && <Simulation />}
-            {view === "teacher" && <Teacher />}
-            {view === "assignment" && <AssignmentView />}
-            {view === "schedule" && <Schedule />}
-            {view === "archive" && <Archive />}
-            {view === "space" && <MySpace />}
-            {view === "studio" && <Studio />}
-            {view === "settings" && <Settings />}
-          </div>
-        )}
-      </main>
-      </div>
-
-      <footer className="border-t border-line py-6 text-center text-sm text-muted">
-        <span dir="ltr" className="font-display font-semibold text-ink">
-          gmaster
-        </span>{" "}
-        · תרגול חכם לבגרות במקצועות רבי-מלל · ההתקדמות נשמרת במכשיר שלכם בלבד
-      </footer>
-
-      <AiModal open={aiOpen} onClose={() => setAiOpen(false)} />
-      <DataModal open={dataOpen} onClose={() => setDataOpen(false)} />
-      <ProfileModal />
-
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
-        {toasts.map((t) => (
+    <div className="min-h-screen lg:ps-20">
+      <aside className="fixed inset-y-0 start-0 z-40 hidden w-20 flex-col items-center gap-1 border-e border-line bg-card py-3 lg:flex" aria-label="ניווט ראשי">
+        <button onClick={() => go("dashboard")} className="mb-3 rounded-lg p-1" aria-label="ממוקד – ללוח הבקרה">
+          <Mark />
+        </button>
+        {items.map((n) => (
           <button
-            key={t.id}
-            onClick={() => dismissToast(t.id)}
-            className="gm-pop pointer-events-auto flex max-w-md items-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-xl"
+            key={n.id}
+            onClick={() => go(n.id)}
+            aria-current={isActive(n.id) ? "page" : undefined}
+            className={`flex w-[68px] flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition ${
+              isActive(n.id) ? "bg-brand-soft text-brand" : "text-muted hover:bg-paper hover:text-ink"
+            }`}
           >
-            {t.kind === "success" && <CheckCircle2 className="size-4 shrink-0 text-green-400" />}
-            {t.kind === "error" && <XCircle className="size-4 shrink-0 text-red-400" />}
-            {t.kind === "info" && <Info className="size-4 shrink-0 text-marker" />}
-            {t.text}
+            <n.icon className="size-5" />
+            {n.label}
           </button>
         ))}
+      </aside>
+
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-card px-4 sm:px-8">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="lg:hidden">
+            <Mark />
+          </span>
+          <span className="truncate font-semibold">{TITLES[view]}</span>
+        </div>
+        <UserChip />
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-4 pt-8 pb-28 sm:px-8 lg:pb-12">
+        {inPractice && (
+          <nav className="no-scrollbar mb-8 flex gap-1 overflow-x-auto border-b border-line" aria-label="תרגול">
+            {PRACTICE.map((t) => {
+              const on = view === t.id || (t.id === "bank" && view === "workspace");
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => go(t.id)}
+                  aria-current={on ? "page" : undefined}
+                  className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition ${on ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+        <div key={view} className="gm-enter">
+          {view === "dashboard" && <Dashboard />}
+          {view === "schedule" && <Schedule />}
+          {view === "archive" && <Archive />}
+          {view === "space" && <MySpace />}
+          {view === "studio" && <Studio />}
+          {view === "bank" && <QuestionBank />}
+          {view === "workspace" && <Workspace />}
+          {view === "sim" && <Simulation />}
+          {view === "mastery" && <Mastery />}
+          {view === "study" && <Study />}
+          {view === "assignment" && <AssignmentView />}
+          {view === "teacher" && role === "teacher" && <Teacher />}
+        </div>
+      </main>
+
+      <nav className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-line bg-card lg:hidden" aria-label="ניווט">
+        {items.map((n) => (
+          <button
+            key={n.id}
+            onClick={() => go(n.id)}
+            aria-current={isActive(n.id) ? "page" : undefined}
+            className={`flex min-w-16 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-semibold ${isActive(n.id) ? "text-brand" : "text-muted"}`}
+          >
+            <n.icon className="size-5" />
+            {n.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="grid min-h-screen place-items-center text-muted" role="status" aria-label="טוען">
+      <Loader2 className="size-6 animate-spin" />
+    </div>
+  );
+}
+
+/** Shown once, right after sign-up: grade, class and subjects */
+function Onboarding({ name }: { name: string }) {
+  const { signOut } = useAccount();
+  const { toast } = useStore();
+  return (
+    <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-6 px-4 py-10">
+      <Wordmark />
+      <div>
+        <h1 className="text-2xl font-bold">כמה פרטים, וזה מוכן</h1>
+        <p className="mt-1 text-muted">לפי השכבה, הכיתה והמקצועות נציג לכם את מערכת השעות ואת הבגרויות ששייכות לכם. אפשר לשנות אחר כך.</p>
       </div>
+      <Card className="p-6">
+        <ProfileForm
+          defaultName={name}
+          onSaved={(p) => {
+            if (p.name !== name) authClient.updateUser({ name: p.name }).catch(() => toast("השם לא עודכן בחשבון", "error"));
+          }}
+        />
+      </Card>
+      <button onClick={signOut} className={`${btn.ghost} self-start`}>
+        <LogOut className="size-4" /> התנתקות
+      </button>
+    </div>
+  );
+}
+
+function Toasts() {
+  const { toasts, dismissToast } = useStore();
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-4" aria-live="polite">
+      {toasts.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => dismissToast(t.id)}
+          className="gm-pop pointer-events-auto flex max-w-md items-center gap-2 rounded-lg bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg"
+        >
+          {t.kind === "success" && <CheckCircle2 className="size-4 shrink-0 text-green-400" />}
+          {t.kind === "error" && <XCircle className="size-4 shrink-0 text-red-400" />}
+          {t.kind === "info" && <Info className="size-4 shrink-0 text-marker" />}
+          {t.text}
+        </button>
+      ))}
     </div>
   );
 }
@@ -278,6 +267,7 @@ export default function GmasterApp() {
     <StoreProvider>
       <AccountProvider>
         <Shell />
+        <Toasts />
       </AccountProvider>
     </StoreProvider>
   );

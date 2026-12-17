@@ -11,7 +11,6 @@ import {
   Globe,
   Loader2,
   RefreshCw,
-  Sparkles,
   Trash2,
   WifiOff,
 } from "lucide-react";
@@ -23,6 +22,7 @@ import type { GevaIndex, GevaSubject } from "@/lib/gm/schoolTypes";
 import { useStore } from "@/lib/gm/store";
 import { deleteAndNotify, saveAndNotify, useSpace } from "@/lib/gm/useSpace";
 import { ProfileFilterBar } from "./Profile";
+import { StudioBar } from "./StudioBar";
 import { btn, Card, input, Modal, SectionTitle, SubjectChip, SUBJECT_STYLE, Tag } from "./ui";
 
 // event handlers only (kept outside components for the React purity lint)
@@ -114,6 +114,8 @@ export function Archive() {
   const catalog = useMemo(() => buildCatalog(), []);
   const [viewing, setViewing] = useState<SavedExam | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const togglePick = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const [geva, setGeva] = useState<GevaIndex | null>(null);
   const [gevaLoading, setGevaLoading] = useState(false);
 
@@ -230,15 +232,21 @@ export function Archive() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {saved.filter((e) => visible(e.subject)).map((e) => (
-              <Card key={e.id} className="flex items-center gap-3 p-4">
-                <WifiOff className="size-5 shrink-0 text-ok" aria-label="זמין אופליין" />
+              <Card key={e.id} className={`flex items-center gap-3 p-4 ${picked.includes(`exam:${e.id}`) ? "border-brand" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={picked.includes(`exam:${e.id}`)}
+                  onChange={() => togglePick(`exam:${e.id}`)}
+                  aria-label={`בחירת ${e.title} ליצירת חומרי למידה`}
+                  className="size-4 shrink-0 accent-[var(--color-brand)]"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap gap-1.5">
                     <SubjectLabel subject={e.subject} />
                     <Tag>
                       {e.season} {e.year}
                     </Tag>
-                    {e.questionnaire && <Tag>שאלון {e.questionnaire}</Tag>}
+                    {e.questionnaire && <Tag>שאלון <span className="font-mono">{e.questionnaire}</span></Tag>}
                   </div>
                   <p className="truncate font-semibold">{e.title}</p>
                   <p className="text-xs text-muted">{wordCount(e.examText)} מילים{e.solutionText ? " · כולל פתרון" : ""}</p>
@@ -295,11 +303,8 @@ export function Archive() {
             ))}
           </div>
         )}
-        {saved.length > 0 && (
-          <button onClick={() => go("studio")} className={`${btn.ghost} mt-2`}>
-            <Sparkles className="size-4" /> הפכו בחינות שמורות לכרטיסיות, בוחן ומצגת בסטודיו הלמידה
-          </button>
-        )}
+        {saved.length > 0 && <p className="mt-2 text-xs text-muted">סמנו בחינות שמורות כדי ליצור מהן כרטיסיות, בוחן או מצגת.</p>}
+        <StudioBar ids={picked.filter((id) => saved.some((e) => `exam:${e.id}` === id))} onClear={() => setPicked([])} />
       </div>
 
       {/* Real Bagrut exams from Yoel Geva */}
@@ -307,7 +312,7 @@ export function Archive() {
 
       {/* Catalog */}
       <h2 className="mb-1 text-xl font-bold">מבחני תרגול בסגנון בגרות</h2>
-      <p className="mb-3 text-sm text-muted">חוברו ע״י gmaster משאלות המאגר, בפורמט ובמבנה של בחינת הבגרות, עם מחוון ותשובות לדוגמה.</p>
+      <p className="mb-3 text-sm text-muted">חוברו משאלות המאגר, בפורמט ובמבנה של בחינת הבגרות, עם מחוון ותשובות לדוגמה.</p>
       {catalogShown.length === 0 ? (
         <Card className="mb-8 p-6 text-center text-muted">אין מבחני תרגול במקצועות שבפרופיל שלכם.</Card>
       ) : (
@@ -479,7 +484,7 @@ function GevaBrowser({
                   {t.exams.map((e, i) => (
                     <li key={`${e.name}-${i}`} className="flex flex-wrap items-center gap-2 py-2">
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold" dir="auto">
-                        שאלון {e.name}
+                        שאלון <span className="font-mono">{e.name}</span>
                       </span>
                       {e.docs.map((d, di) => (
                         <button
@@ -638,7 +643,7 @@ function ExamViewer({ exam, onBack, isSaved, onSave }: { exam: SavedExam; onBack
         <Tag>
           {exam.season} {exam.year}
         </Tag>
-        {exam.questionnaire && <Tag>שאלון {exam.questionnaire}</Tag>}
+        {exam.questionnaire && <Tag>שאלון <span className="font-mono">{exam.questionnaire}</span></Tag>}
         <h1 className="ms-1 text-lg font-bold">{exam.title}</h1>
       </Card>
       <div className="mb-3 grid grid-cols-2 rounded-xl border border-line bg-white p-1 font-semibold lg:hidden">

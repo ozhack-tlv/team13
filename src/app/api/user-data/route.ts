@@ -1,7 +1,8 @@
 import { currentUserId } from "@/lib/auth/server";
 import { isDbConfigured, sql } from "@/lib/db";
+import { roleOf } from "@/lib/server/role";
 
-// GET /api/user-data  – the signed-in user's saved data (or null)
+// GET /api/user-data  – the signed-in user's saved data (or null) and their role
 // PUT /api/user-data  – save it. Body: { data: {...} }
 // Each user can read and write only their own row.
 
@@ -13,7 +14,7 @@ export async function GET() {
   if (!isDbConfigured) return Response.json({ error: "database not configured" }, { status: 503 });
   try {
     const rows = await sql`select data, updated_at from user_data where user_id = ${userId}`;
-    return Response.json({ data: rows[0]?.data ?? null, updatedAt: rows[0]?.updated_at ?? null });
+    return Response.json({ data: rows[0]?.data ?? null, updatedAt: rows[0]?.updated_at ?? null, role: await roleOf(userId) });
   } catch {
     return Response.json({ error: "database unavailable" }, { status: 503 });
   }

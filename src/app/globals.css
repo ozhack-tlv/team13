@@ -1,37 +1,31 @@
 @import "tailwindcss";
 
-/* gmaster design tokens. Use as Tailwind classes: bg-brand, text-ink, bg-marker ... */
+/* Memukad design tokens. Use as Tailwind classes: bg-brand, text-ink, border-line ... */
 @theme {
-  /* petrol + peach on warm paper */
-  --color-ink: #142a30;
-  --color-paper: #f6f1e7;
-  --color-card: #fffdf9;
-  --color-brand: #0c5a6b;
-  --color-brand-deep: #08414e;
-  --color-brand-soft: #dceef1;
-  --color-marker: #ffb38a;
-  --color-marker-soft: #ffe6d6;
+  /* daylight palette: slate neutrals + one cobalt accent */
+  --color-ink: #0f172a;
+  --color-paper: #f8fafc;
+  --color-card: #ffffff;
+  --color-brand: #2563eb;
+  --color-brand-deep: #1d4ed8;
+  --color-brand-soft: #eff6ff;
+  /* text highlighter (a tint of the accent) */
+  --color-marker: #bfdbfe;
+  --color-marker-soft: #dbeafe;
   --color-ok: #15803d;
-  --color-warn: #b4690e;
-  --color-bad: #c9343a;
-  --color-muted: #57696d;
-  --color-line: #e3dccc;
-
-  /* legacy hackathon template colors (guestbook page) */
-  --color-mint: #2de1c2;
-  --color-ember: #ff8a3d;
-  --color-dim: #3e5a54;
+  --color-warn: #b45309;
+  --color-bad: #dc2626;
+  --color-muted: #475569;
+  --color-line: #e2e8f0;
 
   --font-sans: var(--font-body), system-ui, sans-serif;
-  --font-display: var(--font-heading), var(--font-body), Georgia, serif;
-  --font-mono: ui-monospace, monospace;
+  --font-display: var(--font-body), system-ui, sans-serif;
+  /* class hours, room numbers, questionnaire codes */
+  --font-mono: var(--font-code), ui-monospace, monospace;
 }
 
 body {
-  /* soft dotted paper */
-  background:
-    radial-gradient(circle at 1px 1px, rgba(12, 90, 107, 0.07) 1px, transparent 0) 0 0 / 22px 22px,
-    var(--color-paper);
+  background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
@@ -40,7 +34,6 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-display);
   letter-spacing: -0.01em;
 }
 
@@ -51,23 +44,17 @@ h4 {
 
 /* Highlighted evidence in source passages */
 mark.gm-mark {
-  background: linear-gradient(transparent 12%, var(--color-marker) 12%, var(--color-marker) 88%, transparent 88%);
+  background: var(--color-marker);
   color: inherit;
-  border-radius: 3px;
+  border-radius: 2px;
   padding: 0 1px;
   cursor: pointer;
-}
-
-/* Hand-drawn marker underline for headings */
-.gm-underline {
-  background: linear-gradient(transparent 68%, var(--color-marker) 68%, var(--color-marker) 94%, transparent 94%);
-  border-radius: 2px;
 }
 
 @keyframes gm-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -75,24 +62,21 @@ mark.gm-mark {
   }
 }
 .gm-enter {
-  animation: gm-fade-up 0.35s ease-out backwards;
+  animation: gm-fade-up 0.2s ease-out backwards;
 }
 
 @keyframes gm-pop {
-  0% {
-    transform: scale(0.85);
+  from {
     opacity: 0;
+    transform: translateY(4px);
   }
-  70% {
-    transform: scale(1.04);
-  }
-  100% {
-    transform: scale(1);
+  to {
     opacity: 1;
+    transform: none;
   }
 }
 .gm-pop {
-  animation: gm-pop 0.4s ease-out backwards;
+  animation: gm-pop 0.18s ease-out backwards;
 }
 
 /* Flashcard flip */

@@ -20,6 +20,7 @@ import { ACCEPT, extractText } from "@/lib/gm/extract";
 import { idb, notifySpaceChange, uid, wordCount, type Folder, type SpaceFile } from "@/lib/gm/idb";
 import { useStore } from "@/lib/gm/store";
 import { deleteAndNotify, saveAndNotify, useSpace } from "@/lib/gm/useSpace";
+import { StudioBar } from "./StudioBar";
 import { btn, Card, input, Modal, SectionTitle } from "./ui";
 
 export const FOLDER_COLORS: Record<string, { dot: string; soft: string; label: string }> = {
@@ -35,7 +36,7 @@ export const FOLDER_COLORS: Record<string, { dot: string; soft: string; label: s
 const KIND_LABEL: Record<SpaceFile["kind"], string> = { pdf: "PDF", docx: "Word", txt: "TXT", md: "MD", note: "סיכום" };
 
 export function MySpace() {
-  const { toast, go } = useStore();
+  const { toast } = useStore();
   const { folders, files, ready, error } = useSpace();
   const [active, setActive] = useState<string>("all"); // "all" | "none" | folderId
   const [query, setQuery] = useState("");
@@ -47,6 +48,8 @@ export function MySpace() {
   const [menu, setMenu] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const togglePick = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const folderOf = (id: string) => folders.find((f) => f.id === id);
   const targetFolder = active !== "all" && active !== "none" ? active : "";
@@ -110,7 +113,7 @@ export function MySpace() {
 
   return (
     <div>
-      <SectionTitle kicker="המרחב האישי שלי" title="כל חומרי הלימוד שלכם במקום אחד" sub="קבצים וסיכומים נשמרים רק במכשיר הזה (IndexedDB). את הטקסט שלהם אפשר לחפש, לערוך ולהפוך לחומרי למידה בסטודיו." />
+      <SectionTitle kicker="המרחב האישי שלי" title="כל חומרי הלימוד שלכם במקום אחד" sub="קבצים וסיכומים נשמרים רק במכשיר הזה. אפשר לחפש בטקסט שלהם, לערוך אותו, ולסמן קבצים כדי ליצור מהם כרטיסיות, בוחן או מצגת." />
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-bad">{error}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[250px_1fr]">
@@ -137,7 +140,7 @@ export function MySpace() {
                   <MoreVertical className="size-4" />
                 </button>
                 {menu === f.id && (
-                  <div className="gm-pop absolute end-0 top-9 z-20 w-44 rounded-xl border border-line bg-white p-1 shadow-lg">
+                  <div className="gm-pop absolute end-0 top-9 z-20 w-44 rounded-lg border border-line bg-white p-1 shadow-md">
                     <button onClick={() => { setFolderModal(f); setMenu(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-paper">
                       <Pencil className="size-4" /> שינוי שם וצבע
                     </button>
@@ -230,9 +233,17 @@ export function MySpace() {
               {shown.map((f) => {
                 const folder = folderOf(f.folderId);
                 return (
-                  <button key={f.id} onClick={() => setEditing(f)} className="text-start">
-                    <Card className="flex h-full flex-col gap-2 p-4 transition hover:border-brand/40 hover:shadow-md">
-                      <div className="flex items-center gap-2">
+                  <div key={f.id} className="relative">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(`file:${f.id}`)}
+                      onChange={() => togglePick(`file:${f.id}`)}
+                      aria-label={`בחירת ${f.name} ליצירת חומרי למידה`}
+                      className="absolute start-4 top-[18px] z-10 size-4 accent-[var(--color-brand)]"
+                    />
+                  <button onClick={() => setEditing(f)} className="h-full w-full text-start">
+                    <Card className={`flex h-full flex-col gap-2 p-4 transition hover:border-brand ${picked.includes(`file:${f.id}`) ? "border-brand" : ""}`}>
+                      <div className="flex items-center gap-2 ps-7">
                         {f.kind === "note" ? <FileText className="size-5 text-brand" /> : <FileType2 className="size-5 text-brand" />}
                         <span className="flex-1 truncate font-semibold">{f.name}</span>
                         <span className="rounded bg-paper px-1.5 py-0.5 text-[11px] font-semibold text-muted">{KIND_LABEL[f.kind]}</span>
@@ -250,19 +261,15 @@ export function MySpace() {
                       </div>
                     </Card>
                   </button>
+                  </div>
                 );
               })}
             </div>
           )}
-
-          {files.length > 0 && (
-            <button onClick={() => go("studio")} className={`${btn.ghost} mt-4`}>
-              <Sparkles className="size-4" /> הפכו את החומרים לכרטיסיות, בוחן ומצגת בסטודיו הלמידה
-            </button>
-          )}
         </div>
       </div>
 
+      <StudioBar ids={picked.filter((id) => files.some((f) => `file:${f.id}` === id))} onClear={() => setPicked([])} />
       <FolderModal value={folderModal} onClose={() => setFolderModal(null)} onCreated={(id) => setActive(id)} />
       <Modal open={noteOpen} onClose={() => setNoteOpen(false)} title="צור סיכום / הדבק טקסט חדש" wide>
         <NoteForm folders={folders} defaultFolder={targetFolder} onClose={() => setNoteOpen(false)} />

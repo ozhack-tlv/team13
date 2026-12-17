@@ -1,4 +1,4 @@
-export const metadata = { title: "ארכיון בגרויות · gmaster" };
+export const metadata = { title: "ארכיון בגרויות · ממוקד" };
 
 // One URL per Bagrut exam: /archive/<subject>/<term>/<exam>.
 // Rendered by the shared shell in ../../layout.tsx, which reads the address.

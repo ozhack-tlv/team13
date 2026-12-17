@@ -16,7 +16,6 @@ import {
   RefreshCw,
   Sparkles,
   Timer,
-  UserRound,
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -31,7 +30,7 @@ type Tab = "timetable" | "exams" | "plan";
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/1XoUWikdGUVNw0TyxCWuSI_QQLGw_XLBvWdsVgMM9Kc8";
 
 export function Schedule() {
-  const { data, setProfileOpen, filterSubjects } = useStore();
+  const { data, filterSubjects } = useStore();
   const p = data.profile;
   const tt = useTimetable(p?.grade, p?.classNum);
   const cal = useExamCalendar(p?.grade, p?.classNum);
@@ -41,22 +40,8 @@ export function Schedule() {
   const exams = useMemo(() => (cal.data ? upcomingExams(cal.data.events, subjects) : []), [cal.data, subjects]);
   const plan = useMemo(() => buildStudyPlan(exams, tt.data), [exams, tt.data]);
 
-  if (!p) {
-    return (
-      <div>
-        <SectionTitle kicker="מערכת ותוכנית למידה" title="קודם, ספרו לנו באיזו כיתה אתם" />
-        <Card className="grid place-items-center gap-3 p-10 text-center">
-          <CalendarDays className="size-12 text-brand" />
-          <p className="max-w-md text-muted">
-            כדי למשוך את מערכת השעות מתיכון עוז ואת לוח המבחנים של השכבה, צריך לדעת שכבה וכיתה. זה לוקח 10 שניות.
-          </p>
-          <button onClick={() => setProfileOpen(true)} className={btn.primary}>
-            <UserRound className="size-4" /> הגדרת פרופיל
-          </button>
-        </Card>
-      </div>
-    );
-  }
+  // the shell shows the profile form first, so a profile always exists here
+  if (!p) return null;
 
   const today = tt.data ? todayColumn(tt.data) : -1;
   const todayChanges = today >= 0 && tt.data ? tt.data.grid.flatMap((row, hi) => row[today]?.changes.map((c) => ({ ...c, hour: tt.data!.hours[hi] })) ?? []) : [];
@@ -86,7 +71,7 @@ export function Schedule() {
         {tt.status === "loading" && !tt.data ? (
           <Skeleton lines={2} />
         ) : today < 0 ? (
-          <p className="text-sm text-muted">היום אין לימודים לפי המערכת. 🎉</p>
+          <p className="text-sm text-muted">היום אין לימודים לפי המערכת.</p>
         ) : todayChanges.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-ok">
             <CheckCircle2 className="size-4" /> אין שינויים במערכת להיום
@@ -134,7 +119,7 @@ export function Schedule() {
   );
 }
 
-function todayColumn(tt: Timetable): number {
+export function todayColumn(tt: Timetable): number {
   const now = new Date();
   const dm = `${now.getDate()}.${now.getMonth() + 1}`;
   const byDate = tt.days.findIndex((d) => d.date === dm);
@@ -217,7 +202,7 @@ function WeekGrid({ tt, loading, subjects, today }: { tt: Timetable | null; load
           <tbody>
             {rows.map(({ h, hi }) => (
               <tr key={hi} className="border-b border-line align-top last:border-0">
-                <td className="p-2 text-xs text-muted">
+                <td className="p-2 font-mono text-xs text-muted">
                   <b className="text-ink">{h.num}</b>
                   <br />
                   {h.start}
@@ -270,7 +255,7 @@ function WeekGrid({ tt, loading, subjects, today }: { tt: Timetable | null; load
             .filter(({ hi }) => tt.grid[hi][day]?.lessons.length || tt.grid[hi][day]?.changes.length)
             .map(({ h, hi }) => (
               <div key={hi} className="flex gap-3 p-3">
-                <div className="w-12 shrink-0 text-xs text-muted">
+                <div className="w-12 shrink-0 font-mono text-xs text-muted">
                   <b className="text-ink">{h.num}</b>
                   <br />
                   {h.start}

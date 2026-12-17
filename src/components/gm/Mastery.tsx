@@ -59,15 +59,15 @@ export function Mastery() {
         </Card>
 
         <div className="flex flex-col gap-4">
-          <Card className="bg-gradient-to-br from-brand to-[#3354e0] p-6 text-white">
-            <Crosshair className="mb-3 size-8 text-marker" />
+          <Card className="p-6">
+            <Crosshair className="mb-3 size-7 text-brand" />
             <h2 className="text-xl font-bold">אימון ממוקד</h2>
-            <p className="mt-1 text-sm text-white/80">
+            <p className="mt-1 text-sm text-muted">
               {weakest
                 ? `המיומנות החלשה שלכם כרגע: ${weakest.name}. נבחר שאלה שבה יש הכי הרבה ניקוד על המיומנות הזו.`
                 : "עוד אין מספיק נתונים – נתחיל משאלה שמאתגרת מיומנויות יסוד."}
             </p>
-            <button onClick={focus} className={`${btn.marker} mt-4 w-full`}>
+            <button onClick={focus} className={`${btn.primary} mt-4 w-full`}>
               התחילו אימון ממוקד <ArrowLeft className="size-4" />
             </button>
           </Card>

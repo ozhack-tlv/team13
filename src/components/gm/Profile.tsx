@@ -5,24 +5,9 @@ import { useEffect, useState } from "react";
 import { classLabel, GRADES, PROFILE_SUBJECTS, type Grade, type Profile, type ProfileSubject } from "@/lib/gm/profile";
 import type { ClassList } from "@/lib/gm/schoolTypes";
 import { useStore } from "@/lib/gm/store";
-import { btn, input, Modal } from "./ui";
+import { btn, input } from "./ui";
 
-export function ProfileModal() {
-  const { profileOpen, setProfileOpen, data } = useStore();
-  const firstTime = !data.profile;
-  return (
-    <Modal
-      open={profileOpen}
-      onClose={() => setProfileOpen(false)}
-      title={firstTime ? "ברוכים הבאים ל-gmaster! 👋" : "פרופיל והגדרות"}
-      wide
-    >
-      <ProfileForm onDone={() => setProfileOpen(false)} />
-    </Modal>
-  );
-}
-
-const CLASSES_KEY = "gmaster:classes:v1";
+const CLASSES_KEY = "gmaster:classes:v1"; // storage key kept from the old name so saved data is not lost
 
 /** Which classes exist in each grade, checked against the school's Shahaf site */
 function useClassList() {
@@ -58,11 +43,14 @@ function useClassList() {
   return { list, failed };
 }
 
-/** The profile form. `inline` = shown inside the settings page (no cancel button) */
-export function ProfileForm({ onDone, inline = false }: { onDone: () => void; inline?: boolean }) {
+/**
+ * The one profile form of the app: name, grade, class and Bagrut subjects.
+ * Shown once after sign-up and later inside the account window.
+ */
+export function ProfileForm({ onSaved, defaultName = "" }: { onSaved?: (p: Profile) => void; defaultName?: string }) {
   const { data, setProfile, toast } = useStore();
   const p = data.profile;
-  const [name, setName] = useState(p?.name ?? "");
+  const [name, setName] = useState(p?.name ?? defaultName);
   const [grade, setGrade] = useState<Grade | null>(p?.grade ?? null);
   const [classNum, setClassNum] = useState<number | null>(p?.classNum ?? null);
   const [subjects, setSubjects] = useState<ProfileSubject[]>(p?.subjects ?? ["אזרחות", "היסטוריה", "ספרות", "תנ״ך", "לשון"]);
@@ -90,19 +78,17 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
     }
     const profile: Profile = { name: name.trim(), grade, classNum, subjects };
     setProfile(profile);
-    toast(`נשמר! מעכשיו התוכן מותאם ל${classLabel(profile)}`);
-    onDone();
+    toast(`נשמר. המערכת והארכיון מותאמים ל${classLabel(profile)}`);
+    onSaved?.(profile);
   };
 
   return (
     <div className="flex flex-col gap-5">
-      {!p && <p className="-mt-2 text-muted">ספרו לנו מי אתם, ונתאים את המאגר, מערכת השעות ולוח המבחנים בדיוק לכיתה ולמקצועות שלכם.</p>}
-
       <label className="flex flex-col gap-1">
         <span className={`text-sm font-semibold ${tried && errors.name ? "text-bad" : ""}`}>שם מלא{tried && errors.name && " – לפחות 2 תווים"}</span>
         <div className="relative">
           <UserRound className="absolute start-3 top-3 size-4 text-muted" />
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: נועה כהן" className={`${input} ps-9`} maxLength={40} autoFocus={!inline} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: נועה כהן" className={`${input} ps-9`} maxLength={40} autoComplete="name" />
         </div>
       </label>
 
@@ -115,8 +101,8 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
               type="button"
               onClick={() => setGrade(g.id)}
               aria-pressed={grade === g.id}
-              className={`rounded-xl border-2 py-3 font-display text-xl font-bold transition ${
-                grade === g.id ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand/40"
+              className={`rounded-lg border py-2.5 text-lg font-semibold transition ${
+                grade === g.id ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand"
               }`}
             >
               {g.label}
@@ -129,7 +115,7 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
         <div className="mb-2 flex items-center justify-between">
           <p className={`text-sm font-semibold ${tried && errors.classNum ? "text-bad" : ""}`}>מספר כיתה{tried && errors.classNum && " – בחרו כיתה"}</p>
           {grade && classNum && classValid && (
-            <span className="rounded-full bg-marker px-3 py-0.5 font-display text-sm font-bold">{classLabel({ grade, classNum })}</span>
+            <span className="rounded-md bg-brand-soft px-2 py-0.5 font-mono text-sm font-semibold text-brand">{classLabel({ grade, classNum })}</span>
           )}
         </div>
         {!grade ? (
@@ -149,8 +135,8 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
                   type="button"
                   onClick={() => setClassNum(n)}
                   aria-pressed={classNum === n}
-                  className={`rounded-lg border py-2 font-semibold transition ${
-                    classNum === n ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand/40"
+                  className={`rounded-lg border py-2 font-mono text-sm font-semibold transition ${
+                    classNum === n ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand"
                   }`}
                 >
                   {classLabel({ grade, classNum: n })}
@@ -168,7 +154,7 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
 
       <div>
         <p className={`mb-2 text-sm font-semibold ${tried && errors.subjects ? "text-bad" : ""}`}>
-          מקצועות הלימוד שלי{tried && errors.subjects && " – בחרו לפחות מקצוע אחד"}
+          מקצועות הבגרות שלי{tried && errors.subjects && " – בחרו לפחות מקצוע אחד"}
         </p>
         <div className="flex flex-wrap gap-2">
           {PROFILE_SUBJECTS.map((s) => {
@@ -191,36 +177,20 @@ export function ProfileForm({ onDone, inline = false }: { onDone: () => void; in
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        <button onClick={save} className={`${btn.primary} flex-1 py-3`}>
-          {p ? "שמירת שינויים" : "בואו נתחיל"}
-        </button>
-        {!inline && (
-          <button onClick={onDone} className={btn.ghost}>
-            {p ? "ביטול" : "אחר כך"}
-          </button>
-        )}
-      </div>
+      <button onClick={save} className={`${btn.primary} py-3`}>
+        {p ? "שמירת שינויים" : "שמירה וכניסה"}
+      </button>
     </div>
   );
 }
 
 /** "Filtered by your profile · show all" banner used by filtered screens */
 export function ProfileFilterBar({ what = "התוכן" }: { what?: string }) {
-  const { data, setShowAll, setProfileOpen } = useStore();
+  const { data, setShowAll } = useStore();
   const p = data.profile;
-  if (!p) {
-    return (
-      <button
-        onClick={() => setProfileOpen(true)}
-        className="mb-4 flex w-full items-center gap-2 rounded-xl border border-dashed border-brand/40 bg-brand-soft/50 px-4 py-2.5 text-start text-sm font-semibold text-brand"
-      >
-        <Filter className="size-4" /> הגדירו פרופיל כדי לראות רק את המקצועות והכיתה שלכם
-      </button>
-    );
-  }
+  if (!p) return null;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm shadow-[0_1px_2px_rgba(22,32,58,0.06)] ring-1 ring-line">
+    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm">
       {data.showAll ? <FilterX className="size-4 text-muted" /> : <Filter className="size-4 text-brand" />}
       <span className="flex-1">
         {data.showAll ? (
@@ -231,7 +201,7 @@ export function ProfileFilterBar({ what = "התוכן" }: { what?: string }) {
           </>
         )}
       </span>
-      <button onClick={() => setShowAll(!data.showAll)} className="rounded-lg bg-brand-soft px-3 py-1 font-semibold text-brand hover:bg-brand hover:text-white">
+      <button onClick={() => setShowAll(!data.showAll)} className="rounded-md px-3 py-1 font-semibold text-brand hover:bg-brand-soft">
         {data.showAll ? "סנן לפי הפרופיל" : "הצג הכל"}
       </button>
     </div>

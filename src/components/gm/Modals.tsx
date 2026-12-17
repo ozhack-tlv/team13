@@ -9,7 +9,7 @@ import { btn, input, Modal } from "./ui";
 
 export function AiModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title="חיבור AI אמיתי (אופציונלי)">
+    <Modal open={open} onClose={onClose} title="חיבור מודל שפה (לא חובה)">
       <AiForm onClose={onClose} />
     </Modal>
   );
@@ -28,14 +28,14 @@ function AiForm({ onClose }: { onClose: () => void }) {
       return;
     }
     setAi({ provider, key: key.trim(), model: model.trim() || DEFAULT_MODELS[provider] });
-    toast("ה-AI חובר! מעכשיו הבדיקה תתבצע מול מודל שפה אמיתי");
+    toast("המודל חובר. מעכשיו הבדיקה מתבצעת מול מודל שפה");
     onClose();
   };
 
   return (
     <>
       <p className="mb-4 text-sm text-muted">
-        gmaster עובד מצוין גם בלי AI – הבודק המובנה מנתח את התשובה לפי המחוון. אם תרצו משוב עשיר יותר, הדביקו מפתח
+        הבודק המובנה מנתח את התשובה לפי המחוון גם בלי חיבור. מי שרוצה משוב מפורט יותר יכול להדביק מפתח
         API של OpenAI או Gemini, והתשובה תיבדק מול מודל שפה לפי המחוון המדויק של השאלה.
       </p>
       <div className="mb-4 grid grid-cols-2 gap-2">
@@ -82,7 +82,7 @@ function AiForm({ onClose }: { onClose: () => void }) {
             onClick={() => {
               setAi(null);
               setKey("");
-              toast("ה-AI נותק – חוזרים לבודק המובנה", "info");
+              toast("המודל נותק. חוזרים לבודק המובנה", "info");
               onClose();
             }}
             className={btn.secondary}
@@ -114,7 +114,7 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `gmaster-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `memukad-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast("קובץ הגיבוי ירד למחשב");
@@ -135,7 +135,7 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
       if (ok) {
         toast("הנתונים שוחזרו בהצלחה");
         onClose();
-      } else toast("הקובץ אינו גיבוי תקין של gmaster", "error");
+      } else toast("הקובץ אינו גיבוי תקין של ממוקד", "error");
     } catch {
       toast("לא הצלחנו לקרוא את הקובץ", "error");
     }
@@ -145,9 +145,9 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
   const solved = Object.values(data.attempts).filter((a) => a.result).length;
 
   return (
-    <Modal open={open} onClose={() => { setConfirmReset(false); onClose(); }} title="ייצוא / ייבוא נתונים">
+    <Modal open={open} onClose={() => { setConfirmReset(false); onClose(); }} title="גיבוי ושחזור">
       <p className="mb-4 text-sm text-muted">
-        כל ההתקדמות נשמרת בדפדפן הזה. כדי לעבור למכשיר אחר – ייצאו קובץ גיבוי וייבאו אותו שם.
+        ההתקדמות והפרופיל נשמרים בחשבון. הקבצים שבמרחב האישי נשמרים רק במכשיר הזה, וקובץ גיבוי מעביר גם אותם למכשיר אחר.
       </p>
       <div className="mb-5 grid grid-cols-3 gap-2 text-center">
         <Stat n={solved} label="שאלות שנבדקו" />
@@ -201,7 +201,7 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="rounded-xl bg-paper p-3">
-      <div className="font-display text-2xl font-bold text-brand">{n}</div>
+      <div className="font-mono text-2xl font-semibold">{n}</div>
       <div className="text-xs text-muted">{label}</div>
     </div>
   );

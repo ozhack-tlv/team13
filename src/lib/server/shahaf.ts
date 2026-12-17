@@ -106,7 +106,7 @@ export function classKey(grade: string, classNum: number) {
 
 export async function fetchShahaf(grade: string, classNum: number): Promise<Timetable> {
   const key = classKey(grade, classNum);
-  const headers = { "User-Agent": "gmaster-student-app/1.0", "Accept-Language": "he" };
+  const headers = { "User-Agent": "memukad-student-app/1.0", "Accept-Language": "he" };
   let id = KNOWN_CLASSES[key];
   if (!id) {
     const home = await fetch(`${SHAHAF_BASE}/?tab=timetable&mode=student`, { headers, signal: AbortSignal.timeout(8000) });
@@ -137,7 +137,7 @@ export function groupClasses(labels: string[]): Record<string, number[]> {
 
 export async function fetchClassList(): Promise<Record<string, number[]>> {
   const res = await fetch(`${SHAHAF_BASE}/?tab=timetable&mode=student`, {
-    headers: { "User-Agent": "gmaster-student-app/1.0", "Accept-Language": "he" },
+    headers: { "User-Agent": "memukad-student-app/1.0", "Accept-Language": "he" },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`Shahaf ${res.status}`);
