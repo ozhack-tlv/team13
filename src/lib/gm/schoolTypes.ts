@@ -71,12 +71,16 @@ export interface GevaDoc {
 }
 
 export interface GevaExam {
+  /** short id used in the exam's URL */
+  id: string;
   /** questionnaire number / name as Geva lists it */
   name: string;
   docs: GevaDoc[];
 }
 
 export interface GevaTerm {
+  /** short id used in the URL, e.g. "2026-summer" */
+  id: string;
   title: string;
   year: string;
   season: string;
@@ -85,6 +89,8 @@ export interface GevaTerm {
 }
 
 export interface GevaSubject {
+  /** english key used in the URL, e.g. "history" */
+  key: string;
   subject: string;
   url: string;
   terms: GevaTerm[];
@@ -93,6 +99,8 @@ export interface GevaSubject {
 export interface GevaIndex {
   source: "live" | "static";
   fetchedAt: number;
+  /** where this list came from: our database, or a fresh read of Geva's site */
+  from?: "database" | "geva";
   links: GevaLink[];
   subjects: GevaSubject[];
 }

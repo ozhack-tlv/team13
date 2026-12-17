@@ -40,6 +40,8 @@ export const VIEW_PATHS: Record<View, string> = {
 
 export function viewFromPath(pathname: string): View {
   const clean = pathname.replace(/\/+$/, "") || "/";
+  // every Bagrut exam has its own address under /archive/…
+  if (clean.startsWith(`${VIEW_PATHS.archive}/`)) return "archive";
   const hit = (Object.keys(VIEW_PATHS) as View[]).find((v) => VIEW_PATHS[v] === clean);
   return hit ?? "home";
 }
@@ -146,6 +148,41 @@ interface Ctx {
   filterSubjects: string[] | null;
   profileOpen: boolean;
   setProfileOpen: (v: boolean) => void;
+  /** current address path, e.g. "/archive/history/2026-summer/22381" */
+  path: string;
+  /** go to an address inside the app without reloading */
+  goTo: (url: string, replace?: boolean) => void;
+  /** combine data loaded from the user's account with what is on this device */
+  mergeRemote: (raw: unknown) => void;
+}
+
+/** Account data + device data → one copy (nothing the student did is thrown away) */
+export function mergeData(local: Data, remote: Partial<Data>): Data {
+  const attempts = { ...(remote.attempts ?? {}) };
+  for (const [id, a] of Object.entries(local.attempts)) {
+    const other = attempts[id];
+    if (!other || (a.updatedAt ?? 0) >= (other.updatedAt ?? 0)) {
+      attempts[id] = { ...a, bestScore: Math.max(a.bestScore ?? 0, other?.bestScore ?? 0) || a.bestScore };
+    } else {
+      attempts[id] = { ...other, bestScore: Math.max(a.bestScore ?? 0, other.bestScore ?? 0) || other.bestScore };
+    }
+  }
+  const known = new Set(local.customQuestions.map((q) => q.id));
+  const remoteQuestions = Array.isArray(remote.customQuestions) ? remote.customQuestions.filter((q) => isQuestion(q) && !known.has(q.id)) : [];
+  const hasSkills = (d: Partial<Data>) => !!d.skills && Object.keys(d.skills).length > 0;
+  const skillsFrom = hasSkills(remote) ? remote : local;
+  return {
+    ...local,
+    attempts,
+    customQuestions: [...local.customQuestions, ...remoteQuestions],
+    skills: skillsFrom.skills ?? {},
+    skillSamples: skillsFrom.skillSamples ?? {},
+    flashcards: { ...(remote.flashcards ?? {}), ...local.flashcards },
+    sim: local.sim ?? remote.sim ?? null,
+    profile: local.profile ?? remote.profile,
+    showAll: local.showAll ?? remote.showAll,
+    studyDone: { ...(remote.studyDone ?? {}), ...(local.studyDone ?? {}) },
+  };
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -368,6 +405,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     navigate("/", true);
   }, []);
 
+  const goTo = useCallback((url: string, replace = false) => {
+    navigate(url, replace);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+  const mergeRemote = useCallback((raw: unknown) => {
+    const remote = raw as Partial<Data> | null;
+    if (!remote || typeof remote !== "object" || remote.version !== 1) return;
+    setData((local) => mergeData(local, remote));
+  }, []);
+
   const setProfile = useCallback((p: Profile) => setData((d) => ({ ...d, profile: p })), []);
   const setShowAll = useCallback((v: boolean) => setData((d) => ({ ...d, showAll: v })), []);
   const toggleStudy = useCallback(
@@ -415,6 +462,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     filterSubjects,
     profileOpen,
     setProfileOpen,
+    path: ready ? pathname : "/",
+    goTo,
+    mergeRemote,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

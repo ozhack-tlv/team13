@@ -88,7 +88,6 @@ interface PdfItem {
   title: string;
   meta: string;
   docs: PdfDoc[];
-  start: number;
 }
 
 const formatSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
@@ -109,7 +108,7 @@ const isPdfFile = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.
 const MINISTRY_ARCHIVE = "https://meyda.education.gov.il/sheeloney_bagrut/";
 
 export function Archive() {
-  const { filterSubjects, toast, go } = useStore();
+  const { filterSubjects, toast, go, path, goTo } = useStore();
   const { exams: saved, pdfs, ready } = useSpace();
   const [pdfItem, setPdfItem] = useState<PdfItem | null>(null);
   const catalog = useMemo(() => buildCatalog(), []);
@@ -161,7 +160,42 @@ export function Archive() {
     setViewing({ id: e.id, subject: e.subject, title: e.title, year: e.year, season: e.season, examText, solutionText, origin: "catalog", savedAt: 0 });
   };
 
-  if (pdfItem) return <PdfViewer item={pdfItem} pdfs={pdfs} onBack={() => setPdfItem(null)} />;
+  // /archive/<subject>/<term>/<exam>[/<file number>] → that exam's own page
+  const route = path.split("/").filter(Boolean).slice(1).map((x) => decodeURIComponent(x));
+  if (route.length >= 3) {
+    const base = `/archive/${route.slice(0, 3).map(encodeURIComponent).join("/")}`;
+    const subject = geva?.subjects.find((x) => x.key === route[0]);
+    const term = subject?.terms.find((t) => t.id === route[1]);
+    const exam = term?.exams.find((e) => e.id === route[2]);
+    if (!geva) return <div className="grid h-64 place-items-center text-muted">טוען את הבגרות…</div>;
+    if (!subject || !term || !exam) {
+      return (
+        <Card className="mx-auto max-w-lg p-8 text-center">
+          <p className="mb-4 font-semibold">לא מצאנו את הבגרות הזאת בארכיון.</p>
+          <button onClick={() => go("archive")} className={btn.primary}>
+            חזרה לארכיון
+          </button>
+        </Card>
+      );
+    }
+    const index = Math.min(exam.docs.length - 1, Math.max(0, Number(route[3] ?? 1) - 1 || 0));
+    return (
+      <PdfViewer
+        item={{
+          subject: subject.subject,
+          title: `בגרות ב${subject.subject} – ${term.title}`,
+          meta: `${term.title} · שאלון ${exam.name}`,
+          docs: exam.docs.map((d) => ({ label: d.label, url: d.url })),
+        }}
+        index={index}
+        onIndex={(i) => goTo(`${base}/${i + 1}`, true)}
+        pdfs={pdfs}
+        onBack={() => go("archive")}
+      />
+    );
+  }
+
+  if (pdfItem) return <PdfViewer item={pdfItem} index={0} onIndex={() => {}} pdfs={pdfs} onBack={() => setPdfItem(null)} />;
 
   if (viewing) return <ExamViewer exam={viewing} onBack={() => setViewing(null)} isSaved={savedIds.has(viewing.id)} onSave={async () => {
     await saveAndNotify("exams", { ...viewing, savedAt: nowMs() });
@@ -242,7 +276,7 @@ export function Archive() {
                   </p>
                 </div>
                 <button
-                  onClick={() => setPdfItem({ subject: f.subject, title: f.title, meta: f.meta, docs: [{ label: f.label, url: f.sourceUrl, local: f }], start: 0 })}
+                  onClick={() => setPdfItem({ subject: f.subject, title: f.title, meta: f.meta, docs: [{ label: f.label, url: f.sourceUrl, local: f }] })}
                   className={`${btn.secondary} py-2 text-sm`}
                 >
                   צפייה
@@ -269,7 +303,7 @@ export function Archive() {
       </div>
 
       {/* Real Bagrut exams from Yoel Geva */}
-      <GevaBrowser geva={geva} loading={gevaLoading} onReload={() => loadGeva(true)} visible={visible} pdfs={pdfs} onOpen={setPdfItem} />
+      <GevaBrowser geva={geva} loading={gevaLoading} onReload={() => loadGeva(true)} visible={visible} pdfs={pdfs} onOpen={(url) => goTo(url)} />
 
       {/* Catalog */}
       <h2 className="mb-1 text-xl font-bold">מבחני תרגול בסגנון בגרות</h2>
@@ -377,7 +411,8 @@ function GevaBrowser({
   onReload: () => void;
   visible: (subject: string) => boolean;
   pdfs: SavedPdf[];
-  onOpen: (item: PdfItem) => void;
+  /** open an exam's own page */
+  onOpen: (url: string) => void;
 }) {
   const subjects: GevaSubject[] = (geva?.subjects ?? []).filter((x) => visible(x.subject));
   const [picked, setPicked] = useState<string | null>(null);
@@ -397,7 +432,8 @@ function GevaBrowser({
         </button>
       </div>
       <p className="mb-3 text-sm text-muted">
-        השאלונים והפתרונות נפתחים כאן בתוך האתר, ישירות מהשרת של יואל גבע (הקבצים שלהם, אנחנו רק מציגים). בצפיין אפשר לשמור כל קובץ במכשיר.
+        לכל בגרות יש עמוד משלה עם כתובת שאפשר לשתף. הקבצים מוצגים ישירות מהשרת של יואל גבע (הם שלהם, אנחנו רק מציגים), ובצפיין אפשר לשמור כל קובץ במכשיר.
+        {geva?.from === "database" && " הרשימה נטענת ממסד הנתונים שלנו."}
       </p>
 
       {loading && !geva ? (
@@ -448,15 +484,7 @@ function GevaBrowser({
                       {e.docs.map((d, di) => (
                         <button
                           key={d.url}
-                          onClick={() =>
-                            onOpen({
-                              subject: current.subject,
-                              title: `בגרות ב${current.subject} – ${t.title}`,
-                              meta: `${t.title} · שאלון ${e.name}`,
-                              docs: e.docs.map((x) => ({ label: x.label, url: x.url })),
-                              start: di,
-                            })
-                          }
+                          onClick={() => onOpen(`/archive/${[current.key, t.id, e.id, String(di + 1)].map(encodeURIComponent).join("/")}`)}
                           className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
                             di === 0 ? "bg-brand text-white hover:brightness-110" : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
                           }`}
@@ -484,9 +512,20 @@ function GevaBrowser({
 
 // ---------- PDF viewer ----------
 
-function PdfViewer({ item, pdfs, onBack }: { item: PdfItem; pdfs: SavedPdf[]; onBack: () => void }) {
+function PdfViewer({
+  item,
+  index,
+  onIndex,
+  pdfs,
+  onBack,
+}: {
+  item: PdfItem;
+  index: number;
+  onIndex: (i: number) => void;
+  pdfs: SavedPdf[];
+  onBack: () => void;
+}) {
   const { toast } = useStore();
-  const [index, setIndex] = useState(item.start);
   const [busy, setBusy] = useState(false);
   const doc = item.docs[index] ?? item.docs[0];
   // the copy on this device wins: it also works without internet
@@ -555,7 +594,7 @@ function PdfViewer({ item, pdfs, onBack }: { item: PdfItem; pdfs: SavedPdf[]; on
       {item.docs.length > 1 && (
         <div className="mb-3 flex gap-1 rounded-xl border border-line bg-white p-1 font-semibold">
           {item.docs.map((d, i) => (
-            <button key={`${d.label}-${i}`} onClick={() => setIndex(i)} className={`flex-1 rounded-lg px-2 py-2 text-sm ${i === index ? "bg-brand text-white" : "text-muted hover:text-brand"}`}>
+            <button key={`${d.label}-${i}`} onClick={() => onIndex(i)} className={`flex-1 rounded-lg px-2 py-2 text-sm ${i === index ? "bg-brand text-white" : "text-muted hover:text-brand"}`}>
               {d.label}
             </button>
           ))}

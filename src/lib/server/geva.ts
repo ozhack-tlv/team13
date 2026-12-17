@@ -69,6 +69,15 @@ function safePdfUrl(raw: unknown): string | null {
   }
 }
 
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+/** make an id unique inside its list: "x", "x-2", "x-3"… */
+function unique(id: string, used: Set<string>): string {
+  let out = id;
+  for (let n = 2; used.has(out); n++) out = `${id}-${n}`;
+  used.add(out);
+  return out;
+}
+
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 export function parseGevaData(js: string): GevaSubject[] {
@@ -80,11 +89,14 @@ export function parseGevaData(js: string): GevaSubject[] {
 
   const out: GevaSubject[] = [];
   for (const raw of data.subjects as Record<string, unknown>[]) {
-    const subject = SUBJECT_KEYS[str(raw.key)];
+    const key = str(raw.key);
+    const subject = SUBJECT_KEYS[key];
     if (!subject || !Array.isArray(raw.terms)) continue;
     const terms: GevaTerm[] = [];
+    const termIds = new Set<string>();
     for (const t of raw.terms as Record<string, unknown>[]) {
       const exams: GevaExam[] = [];
+      const examIds = new Set<string>();
       const notes: string[] = [];
       for (const sitting of (Array.isArray(t.m) ? t.m : []) as Record<string, unknown>[]) {
         if (str(sitting.d)) notes.push(str(sitting.d));
@@ -98,11 +110,12 @@ export function parseGevaData(js: string): GevaSubject[] {
           }
           if (!docs.length) continue;
           const name = str(q.n) || sittingTitle || "שאלון";
-          exams.push({ name: name.slice(0, 80), docs });
+          exams.push({ id: unique(slug(name) || "exam", examIds), name: name.slice(0, 80), docs });
         }
       }
       if (!exams.length) continue;
       terms.push({
+        id: unique(slug(`${str(t.year)}-${str(t.season)}`) || "term", termIds),
         title: str(t.h) || str(t.crumb),
         year: str(t.year),
         season: SEASONS[str(t.season)] ?? "",
@@ -110,7 +123,7 @@ export function parseGevaData(js: string): GevaSubject[] {
         exams,
       });
     }
-    if (terms.length) out.push({ subject, url: str(raw.url) || "https://www.geva.co.il/bagrut/solutions/", terms });
+    if (terms.length) out.push({ key, subject, url: str(raw.url) || "https://www.geva.co.il/bagrut/solutions/", terms });
   }
   return out;
 }

@@ -33,6 +33,7 @@ import { Simulation } from "./Simulation";
 import { Teacher } from "./Teacher";
 import { AssignmentView } from "./AssignmentView";
 import { ProfileModal } from "./Profile";
+import { AccountButton } from "./Account";
 import { Schedule } from "./Schedule";
 import { Archive } from "./Archive";
 import { MySpace } from "./MySpace";
@@ -173,6 +174,7 @@ function Shell() {
                 <span className="hidden sm:inline">פרופיל והגדרות</span>
               )}
             </button>
+            <AccountButton />
             <button
               onClick={() => setAiOpen(true)}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${
