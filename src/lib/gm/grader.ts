@@ -306,7 +306,14 @@ export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.2,
+          // Gemini 2.5 models "think" before answering by default, which spends the whole
+          // output budget on invisible thinking tokens and leaves the parsable JSON empty
+          // on short requests. For structured JSON we want the answer straight away.
+          thinkingConfig: { thinkingBudget: 0 },
+        },
       }),
     },
   );
