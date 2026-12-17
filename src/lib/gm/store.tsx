@@ -4,6 +4,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Exercise } from "@/data/exercises/types";
 import { QUESTIONS, type Question, type SkillId } from "@/data/gmasterData";
 import type { AiConfig, AnswerInput, GradeResult } from "./grader";
 import type { Profile } from "./profile";
@@ -11,6 +12,7 @@ import type { Profile } from "./profile";
 export type View =
   | "home"
   | "dashboard"
+  | "practice"
   | "bank"
   | "workspace"
   | "mastery"
@@ -27,6 +29,7 @@ export type View =
 export const VIEW_PATHS: Record<View, string> = {
   home: "/",
   dashboard: "/dashboard",
+  practice: "/practice",
   bank: "/bank",
   workspace: "/workspace",
   mastery: "/mastery",
@@ -83,6 +86,17 @@ export interface Assignment {
   title?: string;
 }
 
+/** Progress in the exercise bank (the "תרגול" screen) */
+export interface PracticeState {
+  /** the last result of every exercise the student answered: ok, number of tries, when */
+  results: Record<string, { ok: boolean; n: number; at: number }>;
+  bookmarks: Record<string, true>;
+  /** exercises created for this student by a language model */
+  generated: Exercise[];
+}
+export const EMPTY_PRACTICE: PracticeState = { results: {}, bookmarks: {}, generated: [] };
+const MAX_GENERATED = 80;
+
 export interface Data {
   version: 1;
   customQuestions: Question[];
@@ -96,6 +110,7 @@ export interface Data {
   showAll?: boolean;
   /** Study-plan sessions marked as done */
   studyDone?: Record<string, boolean>;
+  practice?: PracticeState;
 }
 
 const EMPTY: Data = {
@@ -146,6 +161,9 @@ interface Ctx {
   setProfile: (p: Profile) => void;
   setShowAll: (v: boolean) => void;
   toggleStudy: (id: string) => void;
+  recordExercise: (id: string, ok: boolean) => void;
+  toggleBookmark: (id: string) => void;
+  addGenerated: (list: Exercise[]) => void;
   /** Subjects to filter by, or null when showing everything */
   filterSubjects: string[] | null;
   /** current address path, e.g. "/archive/history/2026-summer/22381" */
@@ -182,7 +200,21 @@ export function mergeData(local: Data, remote: Partial<Data>): Data {
     profile: local.profile ?? remote.profile,
     showAll: local.showAll ?? remote.showAll,
     studyDone: { ...(remote.studyDone ?? {}), ...(local.studyDone ?? {}) },
+    practice: mergePractice(local.practice, remote.practice),
   };
+}
+
+function mergePractice(local?: PracticeState, remote?: PracticeState): PracticeState | undefined {
+  if (!local && !remote) return undefined;
+  const a = local ?? EMPTY_PRACTICE;
+  const b = remote ?? EMPTY_PRACTICE;
+  const results = { ...(b.results ?? {}) };
+  for (const [id, r] of Object.entries(a.results ?? {})) {
+    if (!results[id] || r.at >= results[id].at) results[id] = r;
+  }
+  const known = new Set((a.generated ?? []).map((e) => e.id));
+  const generated = [...(a.generated ?? []), ...(b.generated ?? []).filter((e) => e && typeof e.id === "string" && !known.has(e.id))];
+  return { results, bookmarks: { ...(b.bookmarks ?? {}), ...(a.bookmarks ?? {}) }, generated: generated.slice(-MAX_GENERATED) };
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -425,6 +457,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }),
     [],
   );
+  const recordExercise = useCallback((id: string, ok: boolean) => {
+    setData((d) => {
+      const p = d.practice ?? EMPTY_PRACTICE;
+      return { ...d, practice: { ...p, results: { ...p.results, [id]: { ok, n: (p.results[id]?.n ?? 0) + 1, at: Date.now() } } } };
+    });
+  }, []);
+  const toggleBookmark = useCallback((id: string) => {
+    setData((d) => {
+      const p = d.practice ?? EMPTY_PRACTICE;
+      const bookmarks = { ...p.bookmarks };
+      if (bookmarks[id]) delete bookmarks[id];
+      else bookmarks[id] = true;
+      return { ...d, practice: { ...p, bookmarks } };
+    });
+  }, []);
+  const addGenerated = useCallback((list: Exercise[]) => {
+    setData((d) => {
+      const p = d.practice ?? EMPTY_PRACTICE;
+      return { ...d, practice: { ...p, generated: [...p.generated, ...list].slice(-MAX_GENERATED) } };
+    });
+  }, []);
   const filterSubjects = useMemo(
     () => (data.profile && !data.showAll && data.profile.subjects.length ? [...data.profile.subjects] : null),
     [data.profile, data.showAll],
@@ -457,6 +510,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProfile,
     setShowAll,
     toggleStudy,
+    recordExercise,
+    toggleBookmark,
+    addGenerated,
     filterSubjects,
     path: ready ? pathname : "/",
     goTo,

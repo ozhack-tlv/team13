@@ -25,6 +25,7 @@ import { Dashboard } from "./Dashboard";
 import { Landing } from "./Landing";
 import { Mastery } from "./Mastery";
 import { MySpace } from "./MySpace";
+import { Practice } from "./Practice";
 import { ProfileForm } from "./Profile";
 import { QuestionBank } from "./QuestionBank";
 import { Schedule } from "./Schedule";
@@ -47,30 +48,32 @@ const NAV: NavItem[] = [
   { id: "archive", label: "בגרויות", icon: ArchiveIcon },
   { id: "space", label: "המרחב שלי", icon: FolderOpen },
   { id: "studio", label: "סטודיו", icon: Layers },
-  { id: "bank", label: "תרגול", icon: PenLine },
+  { id: "practice", label: "תרגול", icon: PenLine },
 ];
 const TEACHER_ITEM: NavItem = { id: "teacher", label: "מורים", icon: GraduationCap };
 const ASSIGNMENT_ITEM: NavItem = { id: "assignment", label: "משימה", icon: ClipboardList };
 
 // the practice screens share one rail item and a row of tabs
 const PRACTICE: { id: View; label: string }[] = [
-  { id: "bank", label: "מאגר שאלות" },
-  { id: "sim", label: "מתכונת" },
+  { id: "practice", label: "תרגילים" },
+  { id: "bank", label: "שאלות כתיבה" },
+  { id: "sim", label: "מתכונת כתיבה" },
   { id: "mastery", label: "מפת שליטה" },
   { id: "study", label: "סיכומים ומושגון" },
 ];
-const PRACTICE_VIEWS: View[] = ["bank", "workspace", "sim", "mastery", "study"];
+const PRACTICE_VIEWS: View[] = ["practice", "bank", "workspace", "sim", "mastery", "study"];
 
 const TITLES: Record<View, string> = {
   home: "",
   dashboard: "לוח בקרה",
+  practice: "תרגול",
   schedule: "מערכת ותוכנית למידה",
   archive: "ארכיון בגרויות",
   space: "המרחב שלי",
   studio: "סטודיו למידה",
-  bank: "מאגר שאלות",
+  bank: "שאלות כתיבה",
   workspace: "סביבת פתרון",
-  sim: "מתכונת",
+  sim: "מתכונת כתיבה",
   mastery: "מפת שליטה",
   study: "סיכומים ומושגון",
   teacher: "כלי מורים",
@@ -124,7 +127,7 @@ function Shell() {
 
   const items = [...NAV, ...(role === "teacher" ? [TEACHER_ITEM] : []), ...(assignment ? [ASSIGNMENT_ITEM] : [])];
   const inPractice = PRACTICE_VIEWS.includes(view);
-  const isActive = (id: View) => (id === "bank" ? inPractice : view === id);
+  const isActive = (id: View) => (id === "practice" ? inPractice : view === id);
 
   return (
     <div className="min-h-screen lg:ps-20">
@@ -181,6 +184,7 @@ function Shell() {
           {view === "archive" && <Archive />}
           {view === "space" && <MySpace />}
           {view === "studio" && <Studio />}
+          {view === "practice" && <Practice />}
           {view === "bank" && <QuestionBank />}
           {view === "workspace" && <Workspace />}
           {view === "sim" && <Simulation />}

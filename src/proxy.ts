@@ -12,6 +12,7 @@ export const config = {
     "/archive/:path*",
     "/space/:path*",
     "/studio/:path*",
+    "/practice/:path*",
     "/bank/:path*",
     "/workspace/:path*",
     "/simulation/:path*",

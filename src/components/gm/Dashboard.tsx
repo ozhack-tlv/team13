@@ -33,6 +33,7 @@ export function Dashboard() {
       : [];
 
   const checked = Object.values(data.attempts).filter((a) => a.result);
+  const solved = Object.values(data.practice?.results ?? {}).filter((r) => r.ok).length;
   const avg = checked.length ? Math.round(checked.reduce((s, a) => s + (a.bestScore ?? 0), 0) / checked.length) : null;
 
   const focus = () => {
@@ -105,25 +106,25 @@ export function Dashboard() {
 
       <Card className="flex flex-wrap items-center gap-x-10 gap-y-5 p-6">
         <div className="min-w-56 flex-1">
-          <h2 className="text-lg font-semibold">תרגול שאלות בגרות</h2>
-          <p className="mt-1 text-sm text-muted">כותבים תשובה, מקבלים בדיקה לפי המחוון ורואים איפה הלכו נקודות.</p>
+          <h2 className="text-lg font-semibold">תרגול לבגרות</h2>
+          <p className="mt-1 text-sm text-muted">תרגילים עם רמזים ופתרון מלא בכל המקצועות שלכם, ושאלות כתיבה עם בדיקה לפי מחוון.</p>
         </div>
         <dl className="flex gap-8">
           <div>
-            <dt className="text-xs text-muted">שאלות שנבדקו</dt>
-            <dd className="font-mono text-2xl font-semibold">{checked.length}</dd>
+            <dt className="text-xs text-muted">תרגילים שנפתרו</dt>
+            <dd className="font-mono text-2xl font-semibold">{solved}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted">ציון ממוצע</dt>
+            <dt className="text-xs text-muted">ציון כתיבה ממוצע</dt>
             <dd className="font-mono text-2xl font-semibold">{avg ?? "–"}</dd>
           </div>
         </dl>
         <div className="flex flex-wrap gap-2">
-          <button onClick={focus} className={btn.primary}>
-            <Crosshair className="size-4" /> אימון בנקודה החלשה
+          <button onClick={() => go("practice")} className={btn.primary}>
+            לתרגול
           </button>
-          <button onClick={() => go("bank")} className={btn.secondary}>
-            מאגר השאלות
+          <button onClick={focus} className={btn.secondary}>
+            <Crosshair className="size-4" /> שאלת כתיבה בנקודה החלשה
           </button>
         </div>
       </Card>
