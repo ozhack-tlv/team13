@@ -250,6 +250,19 @@ ${q.source ? `קטע המקור:\n${q.source}\n\n` : ""}השאלה (${q.points} 
 }
 
 /** Send a prompt to the user's LLM and return the raw JSON text */
+/** Short human message pulled out of the API's error JSON (OpenAI / Gemini shapes) or the raw body */
+async function describeHttpFailure(res: Response, provider: AiProvider): Promise<string> {
+  const text = await res.text().catch(() => "");
+  try {
+    const parsed = JSON.parse(text) as { error?: { message?: string; status?: string } };
+    const msg = parsed.error?.message || parsed.error?.status;
+    if (msg) return `${provider === "openai" ? "OpenAI" : "Gemini"} ${res.status}: ${msg}`;
+  } catch {
+    /* fall through to the raw body */
+  }
+  return `${provider === "openai" ? "OpenAI" : "Gemini"} ${res.status}${text ? `: ${text.slice(0, 180)}` : ""}`;
+}
+
 export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
   if (cfg.provider === "openai") {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -262,25 +275,36 @@ export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
         messages: [{ role: "user", content: prompt }],
       }),
     });
-    if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+    if (!res.ok) throw new Error(await describeHttpFailure(res, "openai"));
     const data = await res.json();
-    return data.choices?.[0]?.message?.content ?? "";
+    const out = data.choices?.[0]?.message?.content ?? "";
+    if (!out) throw new Error("OpenAI: המודל החזיר תשובה ריקה");
+    return out;
   }
   const model = cfg.model || DEFAULT_MODELS.gemini;
+  // the key goes in the URL, not an "x-goog-api-key" header, so the browser does not send a CORS
+  // preflight OPTIONS request (Google rejects those for the Generative Language API).
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
       }),
     },
   );
-  if (!res.ok) throw new Error(`Gemini ${res.status}`);
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  if (!res.ok) throw new Error(await describeHttpFailure(res, "gemini"));
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+    promptFeedback?: { blockReason?: string };
+  };
+  if (data.promptFeedback?.blockReason) throw new Error(`Gemini חסם את הבקשה (${data.promptFeedback.blockReason})`);
+  const first = data.candidates?.[0];
+  const text = first?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  if (!text) throw new Error(`Gemini: המודל החזיר תשובה ריקה${first?.finishReason ? ` (${first.finishReason})` : ""}`);
+  return text;
 }
 
 export function parseJsonLoose<T>(raw: string): T {
