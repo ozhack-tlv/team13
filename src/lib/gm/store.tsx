@@ -4,7 +4,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Exercise } from "@/data/exercises/types";
+import type { Exercise, Flashcard } from "@/data/exercises/types";
 import { QUESTIONS, type Question, type SkillId } from "@/data/gmasterData";
 import type { AiConfig, AnswerInput, GradeResult } from "./grader";
 import type { Profile } from "./profile";
@@ -93,7 +93,12 @@ export interface PracticeState {
   bookmarks: Record<string, true>;
   /** exercises created for this student by a language model */
   generated: Exercise[];
+  /** the last confidence rating of every flashcard: 0 = did not remember, 1 = almost, 2 = knows it */
+  cards?: Record<string, { level: CardLevel; n: number; at: number }>;
+  /** flashcards created for this student from a topic or from their own material */
+  generatedCards?: Flashcard[];
 }
+export type CardLevel = 0 | 1 | 2;
 export const EMPTY_PRACTICE: PracticeState = { results: {}, bookmarks: {}, generated: [] };
 const MAX_GENERATED = 80;
 
@@ -164,6 +169,8 @@ interface Ctx {
   recordExercise: (id: string, ok: boolean) => void;
   toggleBookmark: (id: string) => void;
   addGenerated: (list: Exercise[]) => void;
+  rateCard: (id: string, level: CardLevel) => void;
+  addGeneratedCards: (list: Flashcard[]) => void;
   /** Subjects to filter by, or null when showing everything */
   filterSubjects: string[] | null;
   /** current address path, e.g. "/archive/history/2026-summer/22381" */
@@ -214,7 +221,19 @@ function mergePractice(local?: PracticeState, remote?: PracticeState): PracticeS
   }
   const known = new Set((a.generated ?? []).map((e) => e.id));
   const generated = [...(a.generated ?? []), ...(b.generated ?? []).filter((e) => e && typeof e.id === "string" && !known.has(e.id))];
-  return { results, bookmarks: { ...(b.bookmarks ?? {}), ...(a.bookmarks ?? {}) }, generated: generated.slice(-MAX_GENERATED) };
+  const cards = { ...(b.cards ?? {}) };
+  for (const [id, r] of Object.entries(a.cards ?? {})) {
+    if (!cards[id] || r.at >= cards[id].at) cards[id] = r;
+  }
+  const knownCards = new Set((a.generatedCards ?? []).map((c) => c.id));
+  const generatedCards = [...(a.generatedCards ?? []), ...(b.generatedCards ?? []).filter((c) => c && typeof c.id === "string" && !knownCards.has(c.id))];
+  return {
+    results,
+    bookmarks: { ...(b.bookmarks ?? {}), ...(a.bookmarks ?? {}) },
+    generated: generated.slice(-MAX_GENERATED),
+    cards,
+    generatedCards: generatedCards.slice(-MAX_GENERATED),
+  };
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -478,6 +497,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ...d, practice: { ...p, generated: [...p.generated, ...list].slice(-MAX_GENERATED) } };
     });
   }, []);
+  const rateCard = useCallback((id: string, level: CardLevel) => {
+    setData((d) => {
+      const p = d.practice ?? EMPTY_PRACTICE;
+      return { ...d, practice: { ...p, cards: { ...(p.cards ?? {}), [id]: { level, n: (p.cards?.[id]?.n ?? 0) + 1, at: Date.now() } } } };
+    });
+  }, []);
+  const addGeneratedCards = useCallback((list: Flashcard[]) => {
+    setData((d) => {
+      const p = d.practice ?? EMPTY_PRACTICE;
+      return { ...d, practice: { ...p, generatedCards: [...(p.generatedCards ?? []), ...list].slice(-MAX_GENERATED) } };
+    });
+  }, []);
   const filterSubjects = useMemo(
     () => (data.profile && !data.showAll && data.profile.subjects.length ? [...data.profile.subjects] : null),
     [data.profile, data.showAll],
@@ -513,6 +544,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     recordExercise,
     toggleBookmark,
     addGenerated,
+    rateCard,
+    addGeneratedCards,
     filterSubjects,
     path: ready ? pathname : "/",
     goTo,

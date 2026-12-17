@@ -1,11 +1,11 @@
 // Logic of the exercise practice: which exercises a student sees, building a session,
 // checking an answer, progress per subject, and creating more exercises with a language model.
 
-import { DIFFICULTIES, type Difficulty, type Exercise, type ExerciseGrade, type ExerciseSubject, type ExerciseType } from "@/data/exercises/types";
+import { DIFFICULTIES, type Difficulty, type Exercise, type ExerciseGrade, type ExerciseSubject, type ExerciseType, type Flashcard } from "@/data/exercises/types";
 import { callLLM, parseJsonLoose, type AiConfig } from "./grader";
 import type { Grade, Profile } from "./profile";
-import type { PracticeState } from "./store";
-import { localQuiz, type StudySource } from "./studioGen";
+import type { CardLevel, PracticeState } from "./store";
+import { aiFlashcards, localFlashcards, localQuiz, type GenCard, type StudySource } from "./studioGen";
 
 export const GRADE_TO_EXERCISE: Record<Grade, ExerciseGrade> = { י: "י'", יא: 'י"א', יב: 'י"ב' };
 const RANK: Record<ExerciseGrade, number> = { "י'": 1, 'י"א': 2, 'י"ב': 3 };
@@ -14,7 +14,7 @@ const RANK: Record<ExerciseGrade, number> = { "י'": 1, 'י"א': 2, 'י"ב': 3 }
  * The exercises that belong to this student: their subjects, and material taught up to their grade
  * (a 12th grader is also examined on 10th and 11th grade material).
  */
-export function poolFor(all: Exercise[], profile: Profile | undefined, showAll: boolean | undefined): Exercise[] {
+export function poolFor<T extends { grade: ExerciseGrade; subject: ExerciseSubject }>(all: T[], profile: Profile | undefined, showAll: boolean | undefined): T[] {
   if (!profile) return all;
   const max = RANK[GRADE_TO_EXERCISE[profile.grade]];
   const subjects = new Set<string>(profile.subjects);
@@ -226,4 +226,118 @@ export function generateFromText(sources: StudySource[], req: GenerateRequest): 
     });
   }
   return out.slice(0, req.count);
+}
+
+// ---------- flashcards ----------
+
+type CardProgress = NonNullable<PracticeState["cards"]>;
+
+/** A deck for one session: cards the student does not know yet come first, well-known cards last */
+export function pickCards(list: Flashcard[], progress: CardProgress, count: number): Flashcard[] {
+  const rank = (c: Flashcard) => (progress[c.id] ? progress[c.id].level + 1 : 0);
+  // unseen and "did not remember" first, then "almost", then "knows it"
+  const order = (c: Flashcard) => (rank(c) === 0 ? 1 : rank(c) === 1 ? 0 : rank(c));
+  return shuffle(list)
+    .sort((a, b) => order(a) - order(b))
+    .slice(0, count);
+}
+
+/**
+ * Spaced repetition inside one session. The queue holds the cards still to be shown;
+ * after a rating the current card leaves the front, and comes back sooner the less it was remembered:
+ * "did not remember" after 2 cards, "almost" after 5, "knows it" does not come back.
+ */
+export function requeue<T>(queue: T[], level: CardLevel): T[] {
+  const [current, ...rest] = queue;
+  if (current === undefined || level === 2) return rest;
+  const gap = level === 0 ? 2 : 5;
+  const at = Math.min(gap, rest.length);
+  return [...rest.slice(0, at), current, ...rest.slice(at)];
+}
+
+export interface DeckStat {
+  subject: ExerciseSubject;
+  total: number;
+  known: number;
+  /** cards rated "did not remember" last time */
+  weak: number;
+}
+
+export function deckStats(pool: Flashcard[], progress: CardProgress): DeckStat[] {
+  const bySubject = new Map<ExerciseSubject, Flashcard[]>();
+  for (const c of pool) bySubject.set(c.subject, [...(bySubject.get(c.subject) ?? []), c]);
+  return [...bySubject.entries()].map(([subject, list]) => ({
+    subject,
+    total: list.length,
+    known: list.filter((c) => progress[c.id]?.level === 2).length,
+    weak: list.filter((c) => progress[c.id]?.level === 0).length,
+  }));
+}
+
+const newCardId = () => `genfc-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+function cardOf(item: Record<string, unknown>, req: GenerateRequest): Flashcard | null {
+  const front = str(item.front);
+  const back = str(item.back);
+  if (!front || !back) return null;
+  return {
+    id: newCardId(),
+    subject: req.subject,
+    grade: req.grade,
+    units: null,
+    topic: str(item.topic) || req.topic || req.sourceName || "כרטיסיות שנוצרו",
+    subtopic: str(item.subtopic) || str(item.source) || "כללי",
+    difficulty: DIFFICULTIES.includes(item.difficulty as Difficulty) ? (item.difficulty as Difficulty) : "תרגול",
+    front,
+    back,
+    example: str(item.example),
+    generated: true,
+  };
+}
+
+/** Flashcards about a topic, written by the language model */
+export async function generateCardsFromTopic(cfg: AiConfig, req: GenerateRequest): Promise<Flashcard[]> {
+  const raw = await callLLM(
+    cfg,
+    `אתה כותב כרטיסיות לימוד לבגרות בישראל במקצוע ${req.subject}, לכיתה ${req.grade}.
+הנושא: ${req.topic}.
+
+כתוב ${req.count} כרטיסיות שונות זו מזו על המושגים החשובים ביותר בנושא. ודא שכל עובדה נכונה.
+החזר JSON בלבד, במבנה: {"cards": [ ... ]} כאשר כל כרטיסייה היא אובייקט עם השדות:
+- "subtopic": תת-נושא
+- "difficulty": אחד מ: "בסיסי", "תרגול", "רמת בגרות"
+- "front": מושג או שאלה קצרה (עד 8 מילים)
+- "back": הגדרה או הסבר ברור (עד 45 מילים)
+- "example": דוגמה קונקרטית אחת (עד 30 מילים)
+
+כללי כתיבה: עברית תקנית וברורה. בלי Markdown.`,
+  );
+  const json = parseJsonLoose<unknown>(raw);
+  const list = Array.isArray(json) ? json : ((json as { cards?: unknown })?.cards ?? []);
+  if (!Array.isArray(list)) return [];
+  return (list as Record<string, unknown>[])
+    .filter((x) => x && typeof x === "object")
+    .map((x) => cardOf(x, req))
+    .filter((c): c is Flashcard => !!c)
+    .slice(0, req.count);
+}
+
+/** Flashcards from a saved exam or from the student's files; with a model when one is connected, otherwise straight from the text */
+export async function generateCardsFromSources(sources: StudySource[], req: GenerateRequest, cfg: AiConfig | null): Promise<{ cards: Flashcard[]; usedModel: boolean }> {
+  let raw: GenCard[] = [];
+  let usedModel = false;
+  if (cfg) {
+    try {
+      raw = await aiFlashcards(sources, cfg);
+      usedModel = true;
+    } catch {
+      raw = [];
+    }
+  }
+  if (!raw.length) raw = localFlashcards(sources);
+  const cards = raw
+    .map((c) => cardOf({ front: c.front, back: c.back, source: c.source }, req))
+    .filter((c): c is Flashcard => !!c)
+    .slice(0, req.count);
+  return { cards, usedModel };
 }

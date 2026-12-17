@@ -42,3 +42,25 @@ export interface Exercise {
   /** created for the student by a language model (not part of the built-in bank) */
   generated?: boolean;
 }
+
+/**
+ * One study flashcard (a term, a concept or a rule). Lives next to the exercises, with the same
+ * subject / grade / topic fields, so both are filtered for a student in the same way.
+ */
+export interface Flashcard {
+  id: string;
+  subject: ExerciseSubject;
+  grade: ExerciseGrade;
+  units: ExerciseUnits;
+  topic: string;
+  subtopic: string;
+  difficulty: Difficulty;
+  /** the prompt: a term, a concept or a short question */
+  front: string;
+  /** a clear explanation or definition, 1-3 sentences */
+  back: string;
+  /** a concrete example that shows the idea in use */
+  example: string;
+  /** created for the student by a language model or from their own material */
+  generated?: boolean;
+}

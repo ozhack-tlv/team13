@@ -15,16 +15,24 @@ const GRADES = ["י'", 'י"א', 'י"ב'];
 const LEVELS = ["בסיסי", "תרגול", "רמת בגרות"];
 const MIN_PER_SUBJECT = 45;
 
-const all = [];
-for (const file of readdirSync(dir)) {
-  if (file === "index.ts" || file === "types.ts" || !file.endsWith(".ts")) continue;
-  const js = ts.transpileModule(readFileSync(path.join(dir, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const mod = { exports: {} };
-  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: () => ({}) });
-  for (const list of Object.values(mod.exports)) if (Array.isArray(list)) all.push(...list.map((e) => ({ ...e, file })));
+/** every item exported from the subject files of one folder */
+function load(folder) {
+  const out = [];
+  for (const file of readdirSync(folder)) {
+    if (file === "index.ts" || file === "types.ts" || !file.endsWith(".ts")) continue;
+    const js = ts.transpileModule(readFileSync(path.join(folder, file), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+    const mod = { exports: {} };
+    vm.runInNewContext(js, { module: mod, exports: mod.exports, require: () => ({}) });
+    for (const list of Object.values(mod.exports)) if (Array.isArray(list)) out.push(...list.map((e) => ({ ...e, file })));
+  }
+  return out;
 }
+
+const all = load(dir);
+const cards = load(path.join(dir, "flashcards"));
+const MIN_CARDS = 15;
 
 const problems = [];
 const ids = new Set();
@@ -60,6 +68,29 @@ for (const s of SUBJECTS) {
   console.log(`${s}: ${list.length} exercises, ${new Set(list.map((e) => e.topic)).size} topics`);
   console.log(`   ${count("grade", GRADES)} | ${count("difficulty", LEVELS)} | multiple choice ${mc.length}, correct at ${pos.join("/")}`);
   if (list.length < MIN_PER_SUBJECT) problems.push(`${s}: only ${list.length} exercises`);
+}
+
+// flashcards
+for (const c of cards) {
+  const bad = (msg) => problems.push(`flashcards/${c.file} ${c.id}: ${msg}`);
+  if (ids.has(c.id)) bad("duplicate id");
+  ids.add(c.id);
+  if (!SUBJECTS.includes(c.subject)) bad(`subject ${c.subject}`);
+  if (!GRADES.includes(c.grade)) bad(`grade ${c.grade}`);
+  if (!LEVELS.includes(c.difficulty)) bad(`difficulty ${c.difficulty}`);
+  if (c.units !== null) bad("units must be null");
+  for (const f of ["topic", "subtopic", "front", "back", "example"]) if (!text(c[f])) bad(`empty ${f}`);
+  if (text(c.front) && c.front.length > 70) bad("front is too long");
+  if (text(c.back) && c.back.length > 420) bad("back is too long");
+  if (/\n|```|\*\*/.test([c.front, c.back, c.example].join(" "))) bad("line break / markdown in a card");
+}
+console.log("");
+const exerciseTopics = new Set(all.map((e) => `${e.subject}|${e.topic}`));
+for (const s of SUBJECTS) {
+  const list = cards.filter((c) => c.subject === s);
+  const newTopics = [...new Set(list.map((c) => c.topic))].filter((t) => !exerciseTopics.has(`${s}|${t}`));
+  console.log(`${s}: ${list.length} flashcards, ${new Set(list.map((c) => c.topic)).size} topics${newTopics.length ? ` (not in the exercise bank: ${newTopics.join(", ")})` : ""}`);
+  if (list.length < MIN_CARDS) problems.push(`${s}: only ${list.length} flashcards`);
 }
 
 console.log(problems.length ? `\n${problems.length} problems:\n${problems.join("\n")}` : "\nall good");
