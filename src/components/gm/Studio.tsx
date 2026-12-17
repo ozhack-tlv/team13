@@ -524,9 +524,9 @@ function SlidesView({ slides }: { slides: GenSlide[] }) {
       )
       .join("\n");
     const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(slides[0]?.title ?? "מצגת למידה")}</title><style>
-body{margin:0;font-family:Assistant,Arial,sans-serif;background:#eee;color:#16203a}
+body{margin:0;font-family:Heebo,Arial,sans-serif;background:#eee;color:#142a30}
 section{width:960px;max-width:94vw;aspect-ratio:16/9;margin:24px auto;background:#fff;border-radius:16px;padding:48px;box-sizing:border-box;position:relative;box-shadow:0 2px 8px #0002;page-break-after:always}
-section.title{background:linear-gradient(135deg,#1f3fbf,#3354e0);color:#fff;display:flex;flex-direction:column;justify-content:center;text-align:center}
+section.title{background:linear-gradient(135deg,#0c5a6b,#127c92);color:#fff;display:flex;flex-direction:column;justify-content:center;text-align:center}
 section.definitions{background:#fff6bf}section.question{background:#f5f3ff}section.summary{background:#f0fdf4}
 h2{font-size:36px;margin:0 0 24px}li{font-size:22px;margin:10px 0}.title ul{list-style:none;padding:0}.n{position:absolute;bottom:16px;left:24px;opacity:.5}
 @media print{body{background:#fff}section{box-shadow:none;margin:0 auto}}

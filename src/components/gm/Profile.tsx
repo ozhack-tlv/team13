@@ -58,7 +58,8 @@ function useClassList() {
   return { list, failed };
 }
 
-function ProfileForm({ onDone }: { onDone: () => void }) {
+/** The profile form. `inline` = shown inside the settings page (no cancel button) */
+export function ProfileForm({ onDone, inline = false }: { onDone: () => void; inline?: boolean }) {
   const { data, setProfile, toast } = useStore();
   const p = data.profile;
   const [name, setName] = useState(p?.name ?? "");
@@ -101,7 +102,7 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
         <span className={`text-sm font-semibold ${tried && errors.name ? "text-bad" : ""}`}>שם מלא{tried && errors.name && " – לפחות 2 תווים"}</span>
         <div className="relative">
           <UserRound className="absolute start-3 top-3 size-4 text-muted" />
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: נועה כהן" className={`${input} ps-9`} maxLength={40} autoFocus />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: נועה כהן" className={`${input} ps-9`} maxLength={40} autoFocus={!inline} />
         </div>
       </label>
 
@@ -194,9 +195,11 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
         <button onClick={save} className={`${btn.primary} flex-1 py-3`}>
           {p ? "שמירת שינויים" : "בואו נתחיל"}
         </button>
-        <button onClick={onDone} className={btn.ghost}>
-          {p ? "ביטול" : "אחר כך"}
-        </button>
+        {!inline && (
+          <button onClick={onDone} className={btn.ghost}>
+            {p ? "ביטול" : "אחר כך"}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -29,20 +29,20 @@ export function Tag({ children }: { children: React.ReactNode }) {
 
 export const btn = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 font-semibold text-white shadow-sm transition hover:bg-[#1a35a3] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 font-semibold text-white shadow-[0_2px_0_var(--color-brand-deep)] transition hover:bg-brand-deep active:translate-y-px active:shadow-none disabled:cursor-not-allowed disabled:opacity-50",
   secondary:
-    "inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 font-semibold text-ink transition hover:border-brand hover:text-brand active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-card px-5 py-2.5 font-semibold text-ink transition hover:border-brand hover:text-brand active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50",
   ghost:
-    "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-brand-soft hover:text-brand",
+    "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-muted transition hover:bg-brand-soft hover:text-brand",
   marker:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-marker px-4 py-2.5 font-semibold text-ink shadow-sm transition hover:brightness-95 active:scale-[0.98]",
+    "inline-flex items-center justify-center gap-2 rounded-full bg-marker px-5 py-2.5 font-semibold text-ink shadow-[0_2px_0_#e08a5b] transition hover:brightness-95 active:translate-y-px active:shadow-none",
 };
 
 export const input =
   "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-ink outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/15";
 
 export function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <div className={`rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(22,32,58,0.04)] ${className}`}>{children}</div>;
+  return <div className={`rounded-3xl border border-line bg-card shadow-[0_1px_0_rgba(20,42,48,0.05)] ${className}`}>{children}</div>;
 }
 
 export function scoreColor(score: number) {

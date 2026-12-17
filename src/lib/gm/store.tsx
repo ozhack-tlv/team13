@@ -20,7 +20,8 @@ export type View =
   | "schedule"
   | "archive"
   | "space"
-  | "studio";
+  | "studio"
+  | "settings";
 
 /** URL path of every screen */
 export const VIEW_PATHS: Record<View, string> = {
@@ -36,6 +37,7 @@ export const VIEW_PATHS: Record<View, string> = {
   archive: "/archive",
   space: "/space",
   studio: "/studio",
+  settings: "/settings",
 };
 
 export function viewFromPath(pathname: string): View {

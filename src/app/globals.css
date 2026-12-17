@@ -2,31 +2,36 @@
 
 /* gmaster design tokens. Use as Tailwind classes: bg-brand, text-ink, bg-marker ... */
 @theme {
-  --color-ink: #16203a;
-  --color-paper: #faf8f3;
-  --color-card: #ffffff;
-  --color-brand: #1f3fbf;
-  --color-brand-soft: #e8ecfc;
-  --color-marker: #ffe45c;
-  --color-marker-soft: #fff6bf;
+  /* petrol + peach on warm paper */
+  --color-ink: #142a30;
+  --color-paper: #f6f1e7;
+  --color-card: #fffdf9;
+  --color-brand: #0c5a6b;
+  --color-brand-deep: #08414e;
+  --color-brand-soft: #dceef1;
+  --color-marker: #ffb38a;
+  --color-marker-soft: #ffe6d6;
   --color-ok: #15803d;
-  --color-warn: #c2700c;
+  --color-warn: #b4690e;
   --color-bad: #c9343a;
-  --color-muted: #5d6680;
-  --color-line: #e4e1d8;
+  --color-muted: #57696d;
+  --color-line: #e3dccc;
 
   /* legacy hackathon template colors (guestbook page) */
   --color-mint: #2de1c2;
   --color-ember: #ff8a3d;
   --color-dim: #3e5a54;
 
-  --font-sans: var(--font-assistant), system-ui, sans-serif;
-  --font-display: var(--font-rubik), var(--font-assistant), system-ui, sans-serif;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), Georgia, serif;
   --font-mono: ui-monospace, monospace;
 }
 
 body {
-  background: var(--color-paper);
+  /* soft dotted paper */
+  background:
+    radial-gradient(circle at 1px 1px, rgba(12, 90, 107, 0.07) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
@@ -36,6 +41,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 ::selection {
@@ -54,7 +60,8 @@ mark.gm-mark {
 
 /* Hand-drawn marker underline for headings */
 .gm-underline {
-  background: linear-gradient(transparent 62%, var(--color-marker) 62%, var(--color-marker) 92%, transparent 92%);
+  background: linear-gradient(transparent 68%, var(--color-marker) 68%, var(--color-marker) 94%, transparent 94%);
+  border-radius: 2px;
 }
 
 @keyframes gm-fade-up {

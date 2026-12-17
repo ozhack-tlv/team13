@@ -15,6 +15,7 @@ import {
   Library,
   Map as MapIcon,
   PenLine,
+  Settings as SettingsIcon,
   Sparkles,
   Timer,
   UserRound,
@@ -33,7 +34,8 @@ import { Simulation } from "./Simulation";
 import { Teacher } from "./Teacher";
 import { AssignmentView } from "./AssignmentView";
 import { ProfileModal } from "./Profile";
-import { AccountButton } from "./Account";
+import { AccountButton, AccountProvider, useAccount } from "./Account";
+import { Settings } from "./Settings";
 import { Schedule } from "./Schedule";
 import { Archive } from "./Archive";
 import { MySpace } from "./MySpace";
@@ -71,6 +73,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { id: "schedule", label: "מערכת ותוכנית למידה", short: "מערכת", icon: CalendarDays },
       { id: "teacher", label: "מצב מורה", short: "מורה", icon: GraduationCap },
+      { id: "settings", label: "הגדרות", short: "הגדרות", icon: SettingsIcon },
     ],
   },
 ];
@@ -78,16 +81,18 @@ const NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 export function Logo({ onClick }: { onClick?: () => void }) {
   return (
-    <button onClick={onClick} className="flex items-center gap-2" aria-label="gmaster – לדף הראשי">
-      <span className="relative grid size-9 place-items-center rounded-xl bg-brand font-display text-xl font-bold text-white">
-        <span className="absolute inset-x-1.5 bottom-2 h-2 rounded-sm bg-marker" />
-        <span className="relative -mt-1">g</span>
-      </span>
-      <span className="text-start leading-tight">
-        <span dir="ltr" className="block font-display text-lg font-bold tracking-tight">
-          gmaster
+    <button onClick={onClick} className="flex items-center gap-2.5" aria-label="gmaster – לדף הראשי">
+      <span className="relative grid size-10 place-items-center rounded-full bg-brand text-white">
+        <span className="absolute -end-0.5 -top-0.5 size-3.5 rounded-full bg-marker ring-2 ring-paper" />
+        <span dir="ltr" className="-mt-1 font-display text-2xl font-bold italic">
+          g
         </span>
-        <span className="block text-[11px] text-muted">ג׳י מאסטר</span>
+      </span>
+      <span className="text-start leading-none">
+        <span dir="ltr" className="block font-display text-xl font-bold tracking-tight">
+          g<span className="text-brand">·</span>master
+        </span>
+        <span className="mt-0.5 block text-[11px] text-muted">לומדים לכתוב תשובה מלאה</span>
       </span>
     </button>
   );
@@ -99,12 +104,15 @@ function Shell() {
   const [dataOpen, setDataOpen] = useState(false);
   const onboarded = useRef(false);
 
-  // first visit: open the profile onboarding once
+  // first visit: open the profile onboarding once.
+  // For a signed-in user we first wait for the account's data, which may already hold a profile.
+  const account = useAccount();
+  const accountLoading = account.pending || (!!account.user && (account.sync === "off" || account.sync === "loading"));
   useEffect(() => {
-    if (!ready || onboarded.current) return;
+    if (!ready || accountLoading || onboarded.current) return;
     onboarded.current = true;
-    if (!data.profile && view !== "assignment") setProfileOpen(true);
-  }, [ready, data.profile, view, setProfileOpen]);
+    if (!data.profile && view !== "assignment" && view !== "settings") setProfileOpen(true);
+  }, [ready, accountLoading, data.profile, view, setProfileOpen]);
 
   // moving between screens does not load a new page, so keep the tab title in sync
   useEffect(() => {
@@ -120,9 +128,9 @@ function Shell() {
       aria-current={ready && view === n.id ? "page" : undefined}
       className={
         compact
-          ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${ready && view === n.id ? "bg-brand text-white" : "bg-white text-muted"}`
-          : `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold transition ${
-              ready && view === n.id ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-brand-soft hover:text-brand"
+          ? `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${ready && view === n.id ? "bg-ink text-paper" : "bg-card text-muted"}`
+          : `flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-start text-sm font-semibold transition ${
+              ready && view === n.id ? "bg-ink text-paper" : "text-muted hover:bg-brand-soft hover:text-brand"
             }`
       }
     >
@@ -230,6 +238,7 @@ function Shell() {
             {view === "archive" && <Archive />}
             {view === "space" && <MySpace />}
             {view === "studio" && <Studio />}
+            {view === "settings" && <Settings />}
           </div>
         )}
       </main>
@@ -267,7 +276,9 @@ function Shell() {
 export default function GmasterApp() {
   return (
     <StoreProvider>
-      <Shell />
+      <AccountProvider>
+        <Shell />
+      </AccountProvider>
     </StoreProvider>
   );
 }

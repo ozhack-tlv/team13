@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Assistant, Rubik } from "next/font/google";
+import { Frank_Ruhl_Libre, Heebo } from "next/font/google";
 import "./globals.css";
 
-const assistant = Assistant({ subsets: ["hebrew", "latin"], variable: "--font-assistant", display: "swap" });
-const rubik = Rubik({ subsets: ["hebrew", "latin"], variable: "--font-rubik", display: "swap" });
+// body text: Heebo · headings: Frank Ruhl Libre (a Hebrew serif, fits text-heavy subjects)
+const body = Heebo({ subsets: ["hebrew", "latin"], variable: "--font-body", display: "swap" });
+const heading = Frank_Ruhl_Libre({ subsets: ["hebrew", "latin"], variable: "--font-heading", display: "swap" });
 
 export const metadata: Metadata = {
   title: "gmaster | תרגול חכם לבגרות במקצועות רבי-מלל",
@@ -19,11 +20,11 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#1f3fbf" };
+export const viewport: Viewport = { themeColor: "#0c5a6b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={`h-full antialiased ${assistant.variable} ${rubik.variable}`}>
+    <html lang="he" dir="rtl" className={`h-full antialiased ${body.variable} ${heading.variable}`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

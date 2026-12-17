@@ -1,14 +1,14 @@
 "use client";
 
-import { Cloud, CloudOff, Loader2, LogIn, LogOut, Mail } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Cloud, CloudOff, Loader2, LogIn, LogOut, Mail, Settings } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import { useStore } from "@/lib/gm/store";
 import { btn, input, Modal } from "./ui";
 
-type SyncState = "off" | "loading" | "saving" | "synced" | "error";
+export type SyncState = "off" | "loading" | "saving" | "synced" | "error";
 
-interface AccountUser {
+export interface AccountUser {
   id: string;
   name: string;
   email: string;
@@ -85,7 +85,55 @@ function useAccountSync(user: AccountUser | null): SyncState {
   return user ? state : "off";
 }
 
-const SYNC_TEXT: Record<SyncState, string> = {
+interface AccountCtx {
+  user: AccountUser | null;
+  pending: boolean;
+  sync: SyncState;
+  /** open the login window (or the account window when signed in) */
+  openAccount: () => void;
+}
+const Ctx = createContext<AccountCtx | null>(null);
+
+export function useAccount(): AccountCtx {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useAccount outside AccountProvider");
+  return c;
+}
+
+/** One place that knows who is signed in and keeps their data saved. Wraps the whole app. */
+export function AccountProvider({ children }: { children: React.ReactNode }) {
+  const { user, pending } = useUser();
+  const sync = useAccountSync(user);
+  const { go } = useStore();
+  const [open, setOpen] = useState(false);
+  const value = useMemo<AccountCtx>(
+    () => ({ user, pending, sync, openAccount: () => setOpen(true) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- user is a new object every render; its id and name say if it changed
+    [user?.id, user?.name, user?.email, pending, sync],
+  );
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <Modal open={open} onClose={() => setOpen(false)} title={user ? "החשבון שלי" : "התחברות ל-gmaster"}>
+        {user ? (
+          <AccountPanel
+            user={user}
+            sync={sync}
+            onClose={() => setOpen(false)}
+            onSettings={() => {
+              setOpen(false);
+              go("settings");
+            }}
+          />
+        ) : (
+          <AuthForm onDone={() => setOpen(false)} />
+        )}
+      </Modal>
+    </Ctx.Provider>
+  );
+}
+
+export const SYNC_TEXT: Record<SyncState, string> = {
   off: "",
   loading: "טוען את הנתונים מהחשבון…",
   saving: "שומר בחשבון…",
@@ -95,36 +143,28 @@ const SYNC_TEXT: Record<SyncState, string> = {
 
 /** Header button: "התחברות" when signed out, the account + sync status when signed in */
 export function AccountButton() {
-  const { user, pending } = useUser();
-  const sync = useAccountSync(user);
-  const [open, setOpen] = useState(false);
-
+  const { user, pending, sync, openAccount } = useAccount();
   return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition ${
-          user ? (sync === "error" ? "bg-amber-50 text-warn" : "bg-green-50 text-ok") : "bg-brand text-white hover:brightness-110"
-        }`}
-        title={user ? `מחוברים כ-${user.email}` : "התחברות כדי לשמור את ההתקדמות בחשבון"}
-      >
-        {pending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : user ? (
-          sync === "error" ? <CloudOff className="size-4" /> : sync === "saving" || sync === "loading" ? <Loader2 className="size-4 animate-spin" /> : <Cloud className="size-4" />
-        ) : (
-          <LogIn className="size-4" />
-        )}
-        <span className="hidden sm:inline">{user ? "החשבון שלי" : "התחברות"}</span>
-      </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={user ? "החשבון שלי" : "התחברות ל-gmaster"}>
-        {user ? <AccountPanel user={user} sync={sync} onClose={() => setOpen(false)} /> : <AuthForm onDone={() => setOpen(false)} />}
-      </Modal>
-    </>
+    <button
+      onClick={openAccount}
+      className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition ${
+        user ? (sync === "error" ? "bg-amber-50 text-warn" : "bg-brand-soft text-brand") : "bg-brand text-white hover:brightness-110"
+      }`}
+      title={user ? `מחוברים כ-${user.email}` : "התחברות כדי לשמור את ההתקדמות בחשבון"}
+    >
+      {pending ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : user ? (
+        sync === "error" ? <CloudOff className="size-4" /> : sync === "saving" || sync === "loading" ? <Loader2 className="size-4 animate-spin" /> : <Cloud className="size-4" />
+      ) : (
+        <LogIn className="size-4" />
+      )}
+      <span className="hidden sm:inline">{user ? "החשבון שלי" : "התחברות"}</span>
+    </button>
   );
 }
 
-function AccountPanel({ user, sync, onClose }: { user: AccountUser; sync: SyncState; onClose: () => void }) {
+function AccountPanel({ user, sync, onClose, onSettings }: { user: AccountUser; sync: SyncState; onClose: () => void; onSettings: () => void }) {
   const { toast } = useStore();
   const [busy, setBusy] = useState(false);
   const signOut = async () => {
@@ -153,6 +193,9 @@ function AccountPanel({ user, sync, onClose }: { user: AccountUser; sync: SyncSt
       <p className="text-xs text-muted">
         בחשבון נשמרים: הפרופיל, התשובות והציונים, מפת השליטה, המושגון, המתכונת והשאלות שהוספתם. קבצים שהעליתם למרחב האישי ו-PDF ששמרתם נשארים במכשיר הזה בלבד.
       </p>
+      <button onClick={onSettings} className={btn.primary}>
+        <Settings className="size-4" /> הגדרות החשבון והכיתה
+      </button>
       <button onClick={signOut} disabled={busy} className={btn.secondary}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />} התנתקות
       </button>
@@ -161,9 +204,13 @@ function AccountPanel({ user, sync, onClose }: { user: AccountUser; sync: SyncSt
 }
 
 /** Turns a login error into a short Hebrew message */
-function errorText(e: unknown): string {
+export function errorText(e: unknown): string {
   const err = e as { code?: string; message?: string; error?: { code?: string; message?: string } } | null;
   const code = `${err?.error?.code ?? ""} ${err?.code ?? ""} ${err?.error?.message ?? err?.message ?? ""}`.toLowerCase();
+  // the login service only answers sites that were approved for it (set by the teacher)
+  if (/invalid_origin|invalid_callbackurl|trusted/.test(code)) {
+    return "ההתחברות עדיין לא הופעלה לכתובת של האתר הזה. צריך שהמורה יוסיף את כתובת האתר לרשימת הדומיינים המורשים של שירות ההתחברות.";
+  }
   if (/invalid.*(email|password|credential)|credential/.test(code)) return "האימייל או הסיסמה לא נכונים";
   if (/already|exists/.test(code)) return "כבר יש חשבון עם האימייל הזה. נסו להתחבר";
   if (/password.*(short|weak|length)|too_short/.test(code)) return "הסיסמה קצרה מדי (לפחות 8 תווים)";
@@ -206,8 +253,8 @@ function AuthForm({ onDone }: { onDone: () => void }) {
     setError(null);
     setBusy("google");
     try {
-      // goes to Google and comes back to the page the student was on
-      const res = await authClient.signIn.social({ provider: "google", callbackURL: window.location.href });
+      // goes to Google and comes back to the page the student was on (same site, so a path is enough)
+      const res = await authClient.signIn.social({ provider: "google", callbackURL: window.location.pathname + window.location.search });
       if (res?.error) throw res.error;
     } catch (err) {
       setError(errorText(err));
