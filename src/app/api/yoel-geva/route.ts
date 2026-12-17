@@ -8,20 +8,22 @@ import type { GevaIndex, GevaLink, GevaSubject } from "@/lib/gm/schoolTypes";
 // at most once a day, so a normal visit never has to contact Geva for it.
 
 const MEMORY_TTL_MS = 10 * 60 * 1000;
-const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
 // v2: subjects, terms and exams carry URL ids
 const SOURCE = "geva-v2";
 let memory: { at: number; data: GevaIndex } | null = null;
 
 const links: GevaLink[] = GEVA_PAGES.map((p) => ({ subject: p.subject, title: p.title, url: p.url }));
 
-async function readSaved(): Promise<{ subjects: GevaSubject[]; fetchedAt: number } | null> {
+async function readSaved(): Promise<{ subjects: GevaSubject[]; fetchedAt: number; fresh: boolean } | null> {
   if (!isDbConfigured) return null;
   try {
-    const rows = await sql`select data, fetched_at from exam_index where source = ${SOURCE}`;
+    // the database decides if the copy is less than a day old (its clock, not this computer's)
+    const rows = await sql`
+      select data, fetched_at, fetched_at > now() - interval '24 hours' as fresh
+      from exam_index where source = ${SOURCE}`;
     if (!rows[0]) return null;
     const subjects = rows[0].data as GevaSubject[];
-    return Array.isArray(subjects) && subjects.length ? { subjects, fetchedAt: new Date(rows[0].fetched_at as string).getTime() } : null;
+    return Array.isArray(subjects) && subjects.length ? { subjects, fetchedAt: new Date(rows[0].fetched_at as string).getTime(), fresh: rows[0].fresh === true } : null;
   } catch {
     return null; // table missing or database unreachable
   }
@@ -48,7 +50,7 @@ export async function GET(request: Request) {
     memory = { at: Date.now(), data };
     return Response.json(data);
   };
-  if (saved && !fresh && Date.now() - saved.fetchedAt < REFRESH_AFTER_MS) {
+  if (saved && !fresh && saved.fresh) {
     return done({ source: "live", from: "database", fetchedAt: saved.fetchedAt, links, subjects: saved.subjects });
   }
   try {
