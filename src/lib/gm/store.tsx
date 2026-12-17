@@ -1,0 +1,331 @@
+"use client";
+
+// App-wide state for gmaster, persisted in localStorage.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { QUESTIONS, type Question, type SkillId } from "@/data/gmasterData";
+import type { AiConfig, AnswerInput, GradeResult } from "./grader";
+
+export type View = "home" | "bank" | "workspace" | "mastery" | "study" | "sim" | "teacher" | "assignment";
+
+export interface Highlight {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface Attempt {
+  answer: AnswerInput;
+  highlights: Highlight[];
+  result?: GradeResult;
+  bestScore?: number;
+  updatedAt: number;
+}
+
+export interface SimState {
+  questionIds: string[];
+  endsAt: number;
+  answers: Record<string, string>;
+  current: number;
+  finished?: { results: Record<string, GradeResult>; score: number; usedMs: number };
+  startedAt: number;
+}
+
+export interface Assignment {
+  ids: string[];
+  title?: string;
+}
+
+export interface Data {
+  version: 1;
+  customQuestions: Question[];
+  attempts: Record<string, Attempt>;
+  skills: Partial<Record<SkillId, number>>;
+  skillSamples: Partial<Record<SkillId, number>>;
+  flashcards: Record<string, "known" | "review">;
+  sim: SimState | null;
+}
+
+const EMPTY: Data = {
+  version: 1,
+  customQuestions: [],
+  attempts: {},
+  skills: {},
+  skillSamples: {},
+  flashcards: {},
+  sim: null,
+};
+
+const KEY = "gmaster:data:v1";
+const AI_KEY = "gmaster:ai:v1";
+
+export const emptyAnswer = (): AnswerInput => ({ mode: "guided", parts: ["", "", ""], free: "" });
+
+interface Toast {
+  id: number;
+  text: string;
+  kind: "success" | "error" | "info";
+}
+
+interface Ctx {
+  data: Data;
+  ready: boolean;
+  questions: Question[];
+  view: View;
+  activeId: string | null;
+  assignment: Assignment | null;
+  go: (v: View) => void;
+  openQuestion: (id: string) => void;
+  setAttempt: (id: string, patch: Partial<Attempt>) => void;
+  recordResult: (id: string, result: GradeResult) => void;
+  addQuestion: (q: Question) => void;
+  deleteQuestion: (id: string) => void;
+  setFlashcard: (id: string, v: "known" | "review" | null) => void;
+  setSim: (s: SimState | null | ((prev: SimState | null) => SimState | null)) => void;
+  applySkills: (skills: Partial<Record<SkillId, number>>) => void;
+  importData: (d: unknown) => boolean;
+  resetAll: () => void;
+  ai: AiConfig | null;
+  setAi: (c: AiConfig | null) => void;
+  toast: (text: string, kind?: Toast["kind"]) => void;
+  toasts: Toast[];
+  dismissToast: (id: number) => void;
+  closeAssignment: () => void;
+}
+
+const StoreCtx = createContext<Ctx | null>(null);
+
+export function useStore(): Ctx {
+  const c = useContext(StoreCtx);
+  if (!c) throw new Error("useStore outside provider");
+  return c;
+}
+
+// URL-safe base64 for UTF-8 JSON (used by assignment links with custom questions)
+export function encodePayload(obj: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function decodePayload<T>(s: string): T | null {
+  try {
+    const b = s.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b + "===".slice((b.length + 3) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  } catch {
+    return null;
+  }
+}
+
+function isQuestion(x: unknown): x is Question {
+  const q = x as Question;
+  return !!q && typeof q.id === "string" && typeof q.prompt === "string" && Array.isArray(q.rubric) && q.rubric.length > 0;
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [data, setData] = useState<Data>(EMPTY);
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState<View>("home");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [ai, setAiState] = useState<AiConfig | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+
+  const toast = useCallback((text: string, kind: Toast["kind"] = "success") => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-3), { id, text, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3600);
+  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  // Load from localStorage + read assignment link (one-time hydration from browser-only storage)
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    let loaded: Data = EMPTY;
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) loaded = { ...EMPTY, ...JSON.parse(raw) };
+      const aiRaw = localStorage.getItem(AI_KEY);
+      if (aiRaw) setAiState(JSON.parse(aiRaw));
+    } catch {
+      /* corrupted storage – start fresh */
+    }
+    const params = new URLSearchParams(window.location.search);
+    const assign = params.get("assign");
+    if (assign) {
+      const extra = params.get("q");
+      if (extra) {
+        const qs = decodePayload<Question[]>(extra);
+        if (Array.isArray(qs)) {
+          const known = new Set(loaded.customQuestions.map((q) => q.id));
+          const fresh = qs.filter((q) => isQuestion(q) && !known.has(q.id)).map((q) => ({ ...q, custom: true }));
+          loaded = { ...loaded, customQuestions: [...loaded.customQuestions, ...fresh] };
+        }
+      }
+      const ids = assign.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+      setAssignment({ ids, title: params.get("t") ?? undefined });
+      setView("assignment");
+    }
+    setData(loaded);
+    setReady(true);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      /* storage full */
+    }
+  }, [data, ready]);
+
+  const questions = useMemo(() => [...QUESTIONS, ...data.customQuestions], [data.customQuestions]);
+
+  const go = useCallback((v: View) => {
+    setView(v);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+  const openQuestion = useCallback((id: string) => {
+    setActiveId(id);
+    setView("workspace");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const setAttempt = useCallback((id: string, patch: Partial<Attempt>) => {
+    setData((d) => {
+      const prev = d.attempts[id] ?? { answer: emptyAnswer(), highlights: [], updatedAt: Date.now() };
+      return { ...d, attempts: { ...d.attempts, [id]: { ...prev, ...patch, updatedAt: Date.now() } } };
+    });
+  }, []);
+
+  const applySkillsTo = (d: Data, skills: Partial<Record<SkillId, number>>): Data => {
+    const next = { ...d.skills };
+    const samples = { ...d.skillSamples };
+    for (const [k, v] of Object.entries(skills)) {
+      if (v == null) continue;
+      const id = k as SkillId;
+      const old = next[id];
+      next[id] = old == null ? v : Math.round(old * 0.6 + v * 0.4);
+      samples[id] = (samples[id] ?? 0) + 1;
+    }
+    return { ...d, skills: next, skillSamples: samples };
+  };
+
+  const recordResult = useCallback((id: string, result: GradeResult) => {
+    setData((d) => {
+      const prev = d.attempts[id] ?? { answer: emptyAnswer(), highlights: [], updatedAt: Date.now() };
+      const withAttempt: Data = {
+        ...d,
+        attempts: {
+          ...d.attempts,
+          [id]: { ...prev, result, bestScore: Math.max(prev.bestScore ?? 0, result.score), updatedAt: Date.now() },
+        },
+      };
+      return applySkillsTo(withAttempt, result.skills);
+    });
+  }, []);
+
+  const applySkills = useCallback((skills: Partial<Record<SkillId, number>>) => {
+    setData((d) => applySkillsTo(d, skills));
+  }, []);
+
+  const addQuestion = useCallback((q: Question) => {
+    setData((d) => ({ ...d, customQuestions: [...d.customQuestions, { ...q, custom: true }] }));
+  }, []);
+  const deleteQuestion = useCallback((id: string) => {
+    setData((d) => {
+      const attempts = { ...d.attempts };
+      delete attempts[id];
+      return { ...d, customQuestions: d.customQuestions.filter((q) => q.id !== id), attempts };
+    });
+  }, []);
+
+  const setFlashcard = useCallback((id: string, v: "known" | "review" | null) => {
+    setData((d) => {
+      const f = { ...d.flashcards };
+      if (v) f[id] = v;
+      else delete f[id];
+      return { ...d, flashcards: f };
+    });
+  }, []);
+
+  const setSim = useCallback((s: SimState | null | ((prev: SimState | null) => SimState | null)) => {
+    setData((d) => ({ ...d, sim: typeof s === "function" ? s(d.sim) : s }));
+  }, []);
+
+  const importData = useCallback((raw: unknown) => {
+    const d = raw as Partial<Data>;
+    if (!d || typeof d !== "object" || d.version !== 1 || typeof d.attempts !== "object") return false;
+    setData({
+      ...EMPTY,
+      ...d,
+      customQuestions: Array.isArray(d.customQuestions) ? d.customQuestions.filter(isQuestion) : [],
+    } as Data);
+    return true;
+  }, []);
+
+  const resetAll = useCallback(() => setData(EMPTY), []);
+
+  const setAi = useCallback((c: AiConfig | null) => {
+    setAiState(c);
+    if (c) localStorage.setItem(AI_KEY, JSON.stringify(c));
+    else localStorage.removeItem(AI_KEY);
+  }, []);
+
+  const closeAssignment = useCallback(() => {
+    setAssignment(null);
+    window.history.replaceState(null, "", window.location.pathname);
+    setView("home");
+  }, []);
+
+  const value: Ctx = {
+    data,
+    ready,
+    questions,
+    view,
+    activeId,
+    assignment,
+    go,
+    openQuestion,
+    setAttempt,
+    recordResult,
+    addQuestion,
+    deleteQuestion,
+    setFlashcard,
+    setSim,
+    applySkills,
+    importData,
+    resetAll,
+    ai,
+    setAi,
+    toast,
+    toasts,
+    dismissToast,
+    closeAssignment,
+  };
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+}
+
+/** Question targeting the weakest micro-skill (unsolved first) */
+export function pickFocusQuestion(questions: Question[], data: Data): { q: Question; skill: SkillId } {
+  const order: SkillId[] = ["concept", "theory", "evidence", "analysis", "structure"];
+  const val = (s: SkillId) => data.skills[s] ?? 50;
+  // structure is trained by every question; prefer a rubric skill when tied
+  const weakest = [...order].sort((a, b) => val(a) - val(b) || (a === "structure" ? 1 : b === "structure" ? -1 : 0))[0];
+  const target: SkillId = weakest === "structure" ? [...order].filter((s) => s !== "structure").sort((a, b) => val(a) - val(b))[0] : weakest;
+  const scored = questions
+    .map((q) => {
+      const weight = q.rubric.filter((r) => r.skill === target).reduce((s, r) => s + r.points, 0);
+      const best = data.attempts[q.id]?.bestScore ?? -1;
+      return { q, weight, best };
+    })
+    .filter((x) => x.weight > 0)
+    .sort((a, b) => (a.best >= 90 ? 1 : 0) - (b.best >= 90 ? 1 : 0) || b.weight - a.weight || a.best - b.best);
+  const pool = scored.slice(0, 3);
+  const pick = pool[Math.floor(Math.random() * pool.length)]?.q ?? questions[0];
+  return { q: pick, skill: weakest };
+}
