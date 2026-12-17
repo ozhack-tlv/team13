@@ -33,9 +33,9 @@ export function Landing() {
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 pb-16">
         <section className="max-w-2xl py-10 sm:py-20">
-          <h1 className="text-4xl font-bold leading-[1.15] sm:text-5xl">כל מה שצריך לבגרות, במקום אחד ממוקד.</h1>
+          <h1 className="text-4xl font-bold leading-[1.15] sm:text-5xl">כל מה שצריך לבגרות, במקום אחד – במיקוד.</h1>
           <p className="mt-5 text-lg leading-relaxed text-muted">
-            ממוקד מרכז לתלמידי תיכון עוז את מערכת השעות, את ארכיון הבגרויות, את הסיכומים האישיים ואת כלי הלמידה, ומציג רק את
+            מיקוד מרכז לתלמידי תיכון עוז את מערכת השעות, את ארכיון הבגרויות, את הסיכומים האישיים ואת כלי הלמידה, ומציג רק את
             מה ששייך לשכבה, לכיתה ולמקצועות שלכם.
           </p>
           <button onClick={openAuth} className={`${btn.primary} mt-8 px-6 py-3 text-lg`}>
@@ -43,7 +43,7 @@ export function Landing() {
           </button>
         </section>
 
-        <section aria-label="מה יש בממוקד" className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+        <section aria-label="מה יש במיקוד" className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
           {PARTS.map((p, i) => (
             <div key={p.title} className="bg-card p-6">
               <p className="mb-3 font-mono text-xs text-muted">0{i + 1}</p>

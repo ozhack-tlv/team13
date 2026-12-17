@@ -45,7 +45,7 @@ export function Wordmark() {
   return (
     <span className="flex items-center gap-2.5">
       <Mark />
-      <span className="text-xl font-bold">ממוקד</span>
+      <span className="text-xl font-bold">מיקוד</span>
     </span>
   );
 }

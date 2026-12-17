@@ -172,7 +172,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <Modal open={panel === "auth" && !user} onClose={close} title="כניסה לממוקד">
+      <Modal open={panel === "auth" && !user} onClose={close} title="כניסה למיקוד">
         <AuthForm />
       </Modal>
       {user && (

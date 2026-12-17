@@ -1,4 +1,4 @@
-export const metadata = { title: "משימה מהמורה · ממוקד" };
+export const metadata = { title: "משימה מהמורה · מיקוד" };
 
 // Rendered by the shared shell in ../layout.tsx (see VIEW_PATHS in src/lib/gm/store.tsx)
 export default function Page() {

@@ -1,4 +1,4 @@
-export const metadata = { title: "סביבת פתרון · ממוקד" };
+export const metadata = { title: "סביבת פתרון · מיקוד" };
 
 // Rendered by the shared shell in ../layout.tsx (see VIEW_PATHS in src/lib/gm/store.tsx)
 export default function Page() {

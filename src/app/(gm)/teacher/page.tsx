@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { currentUserId } from "@/lib/auth/server";
 import { roleOf } from "@/lib/server/role";
 
-export const metadata = { title: "כלי מורים · ממוקד" };
+export const metadata = { title: "כלי מורים · מיקוד" };
 
 // Teachers only: the role is checked on the server, against the database.
 async function TeacherOnly() {

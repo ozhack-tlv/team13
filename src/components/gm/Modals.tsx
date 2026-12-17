@@ -135,7 +135,7 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
       if (ok) {
         toast("הנתונים שוחזרו בהצלחה");
         onClose();
-      } else toast("הקובץ אינו גיבוי תקין של ממוקד", "error");
+      } else toast("הקובץ אינו גיבוי תקין של מיקוד", "error");
     } catch {
       toast("לא הצלחנו לקרוא את הקובץ", "error");
     }

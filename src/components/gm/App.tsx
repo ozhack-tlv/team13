@@ -117,7 +117,7 @@ function Shell() {
   // moving between screens does not load a new page, so keep the tab title in sync
   useEffect(() => {
     if (booting) return;
-    document.title = signedIn && TITLES[view] ? `${TITLES[view]} · ממוקד` : "ממוקד | כל מה שצריך לבגרות, במקום אחד";
+    document.title = signedIn && TITLES[view] ? `${TITLES[view]} · מיקוד` : "מיקוד | כל מה שצריך לבגרות, במקום אחד";
   }, [booting, signedIn, view]);
 
   if (booting) return <Loading />;
@@ -132,7 +132,7 @@ function Shell() {
   return (
     <div className="min-h-screen lg:ps-20">
       <aside className="fixed inset-y-0 start-0 z-40 hidden w-20 flex-col items-center gap-1 border-e border-line bg-card py-3 lg:flex" aria-label="ניווט ראשי">
-        <button onClick={() => go("dashboard")} className="mb-3 rounded-lg p-1" aria-label="ממוקד – ללוח הבקרה">
+        <button onClick={() => go("dashboard")} className="mb-3 rounded-lg p-1" aria-label="מיקוד – ללוח הבקרה">
           <Mark />
         </button>
         {items.map((n) => (
