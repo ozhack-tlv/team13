@@ -249,9 +249,8 @@ ${q.source ? `קטע המקור:\n${q.source}\n\n` : ""}השאלה (${q.points} 
 יש להחזיר בדיוק ${q.rubric.length} פריטים ב-steps, לפי סדר המחוון.`;
 }
 
-export async function gradeWithAI(q: Question, a: AnswerInput, cfg: AiConfig): Promise<GradeResult> {
-  const prompt = buildPrompt(q, a);
-  let raw: string;
+/** Send a prompt to the user's LLM and return the raw JSON text */
+export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
   if (cfg.provider === "openai") {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -265,29 +264,32 @@ export async function gradeWithAI(q: Question, a: AnswerInput, cfg: AiConfig): P
     });
     if (!res.ok) throw new Error(`OpenAI ${res.status}`);
     const data = await res.json();
-    raw = data.choices?.[0]?.message?.content ?? "";
-  } else {
-    const model = cfg.model || DEFAULT_MODELS.gemini;
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }),
-      },
-    );
-    if (!res.ok) throw new Error(`Gemini ${res.status}`);
-    const data = await res.json();
-    raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return data.choices?.[0]?.message?.content ?? "";
   }
+  const model = cfg.model || DEFAULT_MODELS.gemini;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Gemini ${res.status}`);
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+}
 
-  const json = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()) as {
-    steps: { earned: number; feedback: string }[];
-    summary?: string;
-  };
+export function parseJsonLoose<T>(raw: string): T {
+  return JSON.parse(raw.replace(/^\s*```(json)?/, "").replace(/```\s*$/, "").trim()) as T;
+}
+
+export async function gradeWithAI(q: Question, a: AnswerInput, cfg: AiConfig): Promise<GradeResult> {
+  const raw = await callLLM(cfg, buildPrompt(q, a));
+  const json = parseJsonLoose<{ steps: { earned: number; feedback: string }[]; summary?: string }>(raw);
   const local = gradeLocal(q, a);
   const steps: StepResult[] = q.rubric.map((s, i) => {
     const r = json.steps?.[i];

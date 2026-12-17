@@ -6,11 +6,17 @@ import { QUESTION_TYPES, SUBJECTS, type Question, type Subject } from "@/data/gm
 import { normalize } from "@/lib/gm/grader";
 import { useStore } from "@/lib/gm/store";
 import { btn, Card, input, scoreColor, SectionTitle, SubjectChip, SUBJECT_STYLE, Tag } from "./ui";
+import { ProfileFilterBar } from "./Profile";
 
 type Status = "all" | "solved" | "unsolved";
 
 export function QuestionBank() {
-  const { questions, data, openQuestion } = useStore();
+  const { questions: allQuestions, data, openQuestion, filterSubjects, setShowAll } = useStore();
+  const questions = useMemo(
+    () => (filterSubjects ? allQuestions.filter((q) => filterSubjects.includes(q.subject)) : allQuestions),
+    [allQuestions, filterSubjects],
+  );
+  const subjectsShown = SUBJECTS.filter((s) => !filterSubjects || filterSubjects.includes(s));
   const [subject, setSubject] = useState<Subject | "all">("all");
   const [year, setYear] = useState("all");
   const [type, setType] = useState("all");
@@ -61,6 +67,7 @@ export function QuestionBank() {
         sub={`${questions.length} שאלות במאגר · ${solvedCount} כבר נבדקו`}
       />
 
+      <ProfileFilterBar what="המאגר" />
       <Card className="mb-6 flex flex-col gap-4 p-4">
         <div className="relative">
           <Search className="absolute start-3 top-3 size-5 text-muted" />
@@ -76,7 +83,7 @@ export function QuestionBank() {
           <Pill active={subject === "all"} onClick={() => setSubject("all")}>
             כל המקצועות
           </Pill>
-          {SUBJECTS.map((s) => (
+          {subjectsShown.map((s) => (
             <Pill key={s} active={subject === s} onClick={() => setSubject(s)} dot={SUBJECT_STYLE[s].dot}>
               {s}
             </Pill>
@@ -119,9 +126,16 @@ export function QuestionBank() {
         <Card className="grid place-items-center gap-3 p-12 text-center">
           <SearchX className="size-10 text-muted" />
           <p className="font-semibold">לא נמצאו שאלות שמתאימות לסינון</p>
-          <button onClick={clear} className={btn.secondary}>
-            ניקוי כל המסננים
-          </button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button onClick={clear} className={btn.secondary}>
+              ניקוי כל המסננים
+            </button>
+            {filterSubjects && (
+              <button onClick={() => setShowAll(true)} className={btn.ghost}>
+                הצג שאלות מכל המקצועות
+              </button>
+            )}
+          </div>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

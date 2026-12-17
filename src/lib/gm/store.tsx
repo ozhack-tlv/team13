@@ -5,8 +5,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QUESTIONS, type Question, type SkillId } from "@/data/gmasterData";
 import type { AiConfig, AnswerInput, GradeResult } from "./grader";
+import type { Profile } from "./profile";
 
-export type View = "home" | "bank" | "workspace" | "mastery" | "study" | "sim" | "teacher" | "assignment";
+export type View =
+  | "home"
+  | "bank"
+  | "workspace"
+  | "mastery"
+  | "study"
+  | "sim"
+  | "teacher"
+  | "assignment"
+  | "schedule"
+  | "archive"
+  | "space"
+  | "studio";
 
 export interface Highlight {
   start: number;
@@ -44,6 +57,11 @@ export interface Data {
   skillSamples: Partial<Record<SkillId, number>>;
   flashcards: Record<string, "known" | "review">;
   sim: SimState | null;
+  profile?: Profile;
+  /** Ignore the profile filter and show everything */
+  showAll?: boolean;
+  /** Study-plan sessions marked as done */
+  studyDone?: Record<string, boolean>;
 }
 
 const EMPTY: Data = {
@@ -91,6 +109,13 @@ interface Ctx {
   toasts: Toast[];
   dismissToast: (id: number) => void;
   closeAssignment: () => void;
+  setProfile: (p: Profile) => void;
+  setShowAll: (v: boolean) => void;
+  toggleStudy: (id: string) => void;
+  /** Subjects to filter by, or null when showing everything */
+  filterSubjects: string[] | null;
+  profileOpen: boolean;
+  setProfileOpen: (v: boolean) => void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -132,6 +157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [ai, setAiState] = useState<AiConfig | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [profileOpen, setProfileOpen] = useState(false);
   const toastId = useRef(0);
 
   const toast = useCallback((text: string, kind: Toast["kind"] = "success") => {
@@ -260,9 +286,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const importData = useCallback((raw: unknown) => {
     const d = raw as Partial<Data>;
     if (!d || typeof d !== "object" || d.version !== 1 || typeof d.attempts !== "object") return false;
+    const { space: _space, ...rest } = d as Partial<Data> & { space?: unknown };
+    void _space;
     setData({
       ...EMPTY,
-      ...d,
+      ...rest,
       customQuestions: Array.isArray(d.customQuestions) ? d.customQuestions.filter(isQuestion) : [],
     } as Data);
     return true;
@@ -281,6 +309,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     window.history.replaceState(null, "", window.location.pathname);
     setView("home");
   }, []);
+
+  const setProfile = useCallback((p: Profile) => setData((d) => ({ ...d, profile: p })), []);
+  const setShowAll = useCallback((v: boolean) => setData((d) => ({ ...d, showAll: v })), []);
+  const toggleStudy = useCallback(
+    (id: string) =>
+      setData((d) => {
+        const done = { ...(d.studyDone ?? {}) };
+        if (done[id]) delete done[id];
+        else done[id] = true;
+        return { ...d, studyDone: done };
+      }),
+    [],
+  );
+  const filterSubjects = useMemo(
+    () => (data.profile && !data.showAll && data.profile.subjects.length ? [...data.profile.subjects] : null),
+    [data.profile, data.showAll],
+  );
 
   const value: Ctx = {
     data,
@@ -306,6 +351,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toasts,
     dismissToast,
     closeAssignment,
+    setProfile,
+    setShowAll,
+    toggleStudy,
+    filterSubjects,
+    profileOpen,
+    setProfileOpen,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

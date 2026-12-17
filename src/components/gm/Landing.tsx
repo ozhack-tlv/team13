@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Crosshair, GraduationCap, Library, Loader2, Map as MapIcon, RotateCcw, ScanSearch, Timer } from "lucide-react";
+import { ArrowLeft, Archive as ArchiveIcon, BookOpen, CalendarDays, Crosshair, FolderOpen, GraduationCap, Layers, Library, Loader2, Map as MapIcon, RotateCcw, ScanSearch, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DEMO, SKILLS, SUBJECTS } from "@/data/gmasterData";
 import { pickFocusQuestion, useStore } from "@/lib/gm/store";
@@ -59,13 +59,17 @@ export function Landing() {
 
       <section>
         <h2 className="mb-5 text-2xl font-bold">כל מה שצריך כדי להגיע מוכנים</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {[
             { icon: Library, title: "מאגר שאלות וארכיון בחינות", text: "סינון לפי מקצוע, מועד וסוג שאלה, וחיפוש חופשי בעברית.", view: "bank" as const },
             { icon: ScanSearch, title: "סביבת פתרון מפוצלת", text: "קטע מקור עם מרקר לסימון ראיות, ובונה תשובה בשלושה שלבים.", view: "workspace" as const },
             { icon: MapIcon, title: "מפת שליטה אישית", text: "חמש מיומנויות-על, וציון לכל אחת שמתעדכן אחרי כל תשובה.", view: "mastery" as const },
             { icon: BookOpen, title: "סיכומים ומושגון", text: "כרטיסיות הפוכות עם טיפים לבגרות, ודפי סיכום עם הטעויות הנפוצות.", view: "study" as const },
             { icon: Timer, title: "מתכונת בתנאי בגרות", text: "45 דקות, 3 שאלות, שמירה אוטומטית ודוח ציונים בסוף.", view: "sim" as const },
+            { icon: CalendarDays, title: "מערכת ותוכנית למידה", text: "מערכת השעות ושינויי היום מתיכון עוז, לוח המבחנים של השכבה ותוכנית למידה אוטומטית.", view: "schedule" as const },
+            { icon: ArchiveIcon, title: "ארכיון בגרויות", text: "בחינות ופתרונות לצפייה ולשמירה אופליין, והעלאת שאלונים רשמיים.", view: "archive" as const },
+            { icon: FolderOpen, title: "המרחב האישי", text: "תיקיות, סיכומים וקבצי PDF ו-Word, עם חיפוש בכל הטקסט.", view: "space" as const },
+            { icon: Layers, title: "סטודיו למידה", text: "כרטיסיות, בוחן ומצגת שנוצרים מהחומרים שלכם בלחיצה.", view: "studio" as const },
             { icon: GraduationCap, title: "מצב מורה", text: "הוספת שאלות, קישור למשימה לשליחה לכיתה ותמונת מצב כיתתית.", view: "teacher" as const },
           ].map((f) => (
             <button key={f.title} onClick={() => go(f.view)} className="group text-start">

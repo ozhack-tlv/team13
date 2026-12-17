@@ -4,6 +4,7 @@ import { Download, KeyRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { DEFAULT_MODELS, type AiProvider } from "@/lib/gm/grader";
 import { useStore } from "@/lib/gm/store";
+import { idb, notifySpaceChange, type Folder, type SavedExam, type SpaceFile } from "@/lib/gm/idb";
 import { btn, input, Modal } from "./ui";
 
 export function AiModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -102,8 +103,14 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const exportJson = async () => {
+    let space: { folders: Folder[]; files: SpaceFile[]; exams: SavedExam[] } | undefined;
+    try {
+      space = { folders: await idb.all<Folder>("folders"), files: await idb.all<SpaceFile>("files"), exams: await idb.all<SavedExam>("exams") };
+    } catch {
+      space = undefined;
+    }
+    const blob = new Blob([JSON.stringify({ ...data, space }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -116,7 +123,15 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const ok = importData(JSON.parse(await f.text()));
+      const parsed = JSON.parse(await f.text());
+      const ok = importData(parsed);
+      if (ok && parsed.space) {
+        const sp = parsed.space as { folders?: Folder[]; files?: SpaceFile[]; exams?: SavedExam[] };
+        if (Array.isArray(sp.folders)) await idb.putMany("folders", sp.folders);
+        if (Array.isArray(sp.files)) await idb.putMany("files", sp.files);
+        if (Array.isArray(sp.exams)) await idb.putMany("exams", sp.exams);
+        notifySpaceChange();
+      }
       if (ok) {
         toast("הנתונים שוחזרו בהצלחה");
         onClose();
@@ -156,8 +171,14 @@ export function DataModal({ open, onClose }: { open: boolean; onClose: () => voi
             <p className="mb-2 font-semibold text-bad">בטוחים? כל ההתקדמות והשאלות שהוספתם יימחקו.</p>
             <div className="flex gap-2">
               <button
-                onClick={() => {
+                onClick={async () => {
                   resetAll();
+                  try {
+                    await Promise.all([idb.clear("folders"), idb.clear("files"), idb.clear("exams")]);
+                    notifySpaceChange();
+                  } catch {
+                    /* ignore */
+                  }
                   setConfirmReset(false);
                   toast("כל הנתונים אופסו", "info");
                   onClose();
