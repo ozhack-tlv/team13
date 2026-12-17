@@ -430,6 +430,184 @@ export const QUESTIONS: Question[] = [
     modelAnswer:
       "המשפט הראשון הוא משפט מורכב – משפט שיש בו פסוקית עיקרית ופסוקית טפלה.\n\nהפסוקית היא \"מאחר שתלמידים רבים מבלים שעות מול המסכים\", ותפקידה התחבירי – פסוקית תיאור סיבה. היא מסבירה מדוע הוחלט להקדיש שעה לקריאה חופשית, והיא נפתחת במילת השעבוד \"מאחר ש\".\n\nמילת הקישור \"אף על פי ש\" מבטאת קשר לוגי של ויתור (ניגוד): התוצאה – רוב התלמידים ביקשו להמשיך – מפתיעה ובניגוד לצפוי לאור העובדה שחלקם התנגדו בתחילה. כלומר, למרות ההתנגדות, התוכנית התקבלה.",
   },
+  {
+    id: "math-1",
+    subject: "מתמטיקה",
+    topic: "פונקציות – נגזרת וחקירה",
+    year: "קיץ 2024",
+    points: 20,
+    type: "שאלת ידע",
+    prompt:
+      "נתונה הפונקציה $f(x)=x^3-3x^2-9x+5$. מצאו את נקודות הקיצון של הפונקציה וקבעו את סוגן (מקסימום/מינימום).",
+    rubric: [
+      { label: "גזרו", title: "חישוב הנגזרת", points: 5, keywords: ["3x^2|3x\\^2", "-6x", "-9"], skill: "theory" },
+      { label: "השוו לאפס", title: "מציאת נקודות חשודות", points: 5, keywords: ["x=-1|x = -1", "x=3|x = 3"], skill: "analysis" },
+      { label: "קבעו סוג", title: "נגזרת שנייה או טבלת סימנים", points: 6, keywords: ["מקסימום", "מינימום"], skill: "analysis" },
+      { label: "רכזו", title: "ערכי y של נקודות הקיצון", points: 4, keywords: ["10", "-22"], skill: "structure" },
+    ],
+    modelAnswer:
+      "נגזור את הפונקציה: $f'(x)=3x^2-6x-9$.\n\nנשווה לאפס כדי למצוא נקודות חשודות לקיצון: $3x^2-6x-9=0$ ומכאן $x^2-2x-3=0$, שפתרונותיו $x=-1$ ו-$x=3$.\n\nנחשב את הנגזרת השנייה: $f''(x)=6x-6$. עבור $x=-1$ מתקבל $f''(-1)=-12<0$, ולכן זו נקודת מקסימום. עבור $x=3$ מתקבל $f''(3)=12>0$, ולכן זו נקודת מינימום.\n\nנציב בפונקציה: $f(-1)=-1-3+9+5=10$ ו-$f(3)=27-27-27+5=-22$. אם כך, נקודת המקסימום היא $(-1,10)$ ונקודת המינימום היא $(3,-22)$.",
+  },
+  {
+    id: "math-2",
+    subject: "מתמטיקה",
+    topic: "הסתברות",
+    year: "חורף 2023",
+    points: 15,
+    type: "שאלת אירוע",
+    prompt:
+      "בכד 5 כדורים אדומים ו-3 כדורים כחולים. שולפים שני כדורים זה אחר זה ללא החזרה. מה ההסתברות שהכדור הראשון יהיה אדום והשני כחול? הסבירו את דרך החישוב.",
+    rubric: [
+      { label: "הציגו", title: "מודל ההסתברות המותנית", points: 5, keywords: ["תלוי|מותנה|ללא החזרה"], skill: "concept" },
+      { label: "חשבו", title: "הסתברות לאדום ראשון ולכחול שני", points: 5, keywords: ["5/8", "3/7"], skill: "theory" },
+      { label: "הכפילו", title: "הסתברות מצטברת", points: 5, keywords: ["15/56"], skill: "analysis" },
+    ],
+    modelAnswer:
+      "מדובר באירועים תלויים כי אין החזרה: לאחר השליפה הראשונה מספר הכדורים בכד משתנה, ולכן ההסתברות לשליפה השנייה מותנית בתוצאת הראשונה.\n\nההסתברות שהכדור הראשון יהיה אדום היא $P(A_1)=\\dfrac{5}{8}$ (5 אדומים מתוך 8 כדורים).\n\nבהנחה שהתקבל אדום, נשארו בכד 7 כדורים ובהם 3 כחולים, ולכן ההסתברות המותנית לכחול בשליפה השנייה היא $P(B_2\\mid A_1)=\\dfrac{3}{7}$.\n\nההסתברות הכוללת היא מכפלת ההסתברויות: $P=\\dfrac{5}{8}\\cdot\\dfrac{3}{7}=\\dfrac{15}{56}$.",
+  },
+  {
+    id: "eng-1",
+    subject: "אנגלית",
+    topic: "Reading comprehension – inference",
+    year: "קיץ 2024",
+    points: 15,
+    type: "קטע מקור",
+    sourceTitle: "Short passage (adapted)",
+    source:
+      "When Maya moved to a new school, she expected to feel lonely for months. On her very first day, however, a girl named Dana sat next to her at lunch, asked about her old school, and introduced her to a group of friends. By the end of the week, Maya could hardly remember what she had been so worried about.",
+    prompt:
+      "Based on the passage, explain how Maya's expectations changed during her first week at the new school, and quote the phrase that best supports your answer.",
+    rubric: [
+      { label: "State", title: "Initial expectation", points: 4, keywords: ["lonely", "months|long time"], skill: "concept" },
+      { label: "Describe", title: "What actually happened", points: 5, keywords: ["Dana", "friends|group"], skill: "analysis" },
+      { label: "Quote", title: "Supporting phrase", points: 6, keywords: ["could hardly remember|hardly remember"], skill: "evidence", needsQuote: true },
+    ],
+    modelAnswer:
+      "Maya expected to feel lonely for months in her new school. In practice, her expectations changed very quickly: on the first day a girl named Dana spoke to her at lunch and introduced her to a group of friends, so by the end of the week Maya was already socially integrated.\n\nThe phrase that best supports this shift is \"By the end of the week, Maya could hardly remember what she had been so worried about,\" which shows that her original worry (loneliness) no longer felt real to her.",
+  },
+  {
+    id: "eng-2",
+    subject: "אנגלית",
+    topic: "Grammar – conditionals",
+    year: "חורף 2023",
+    points: 10,
+    type: "שאלת ידע",
+    prompt:
+      "Explain the difference between the first conditional and the second conditional in English, and give one example of each.",
+    rubric: [
+      { label: "Define", title: "First conditional", points: 3, keywords: ["real|possible|likely", "will"], skill: "theory" },
+      { label: "Define", title: "Second conditional", points: 3, keywords: ["unreal|hypothetical|imaginary", "would"], skill: "theory" },
+      { label: "Example", title: "One example of each", points: 4, keywords: ["if", "will", "would"], skill: "structure" },
+    ],
+    modelAnswer:
+      "The first conditional describes a real or likely situation in the future. Its structure is: If + present simple, will + base verb. Example: \"If it rains tomorrow, I will stay home.\"\n\nThe second conditional describes an unreal, hypothetical or imaginary situation in the present or future. Its structure is: If + past simple, would + base verb. Example: \"If I had a million dollars, I would travel around the world.\"\n\nThe key difference is likelihood: the first conditional talks about something that can really happen, while the second conditional talks about something imagined or unlikely.",
+  },
+  {
+    id: "phy-1",
+    subject: "פיזיקה",
+    topic: "מכניקה – חוק שימור האנרגיה",
+    year: "קיץ 2024",
+    points: 18,
+    type: "שאלת ידע",
+    prompt:
+      "גוף במסה $m=2\\ \\text{kg}$ משתחרר ממנוחה מגובה $h=5\\ \\text{m}$ מעל פני הקרקע. הזניחו חיכוך והתנגדות אוויר. מהי מהירות הגוף רגע לפני פגיעתו בקרקע? נמקו תוך שימוש בחוק שימור האנרגיה. $(g=10\\ \\text{m/s}^2)$",
+    rubric: [
+      { label: "ציינו", title: "זיהוי העיקרון", points: 4, keywords: ["שימור אנרגיה|שימור האנרגיה"], skill: "concept" },
+      { label: "הציגו", title: "משוואת שימור אנרגיה", points: 6, keywords: ["mgh", "\\frac{1}{2}mv^2|1/2mv^2|mv^2/2"], skill: "theory" },
+      { label: "חשבו", title: "חילוץ והצבה", points: 6, keywords: ["v=\\sqrt{2gh}|sqrt(2gh)|\\\\sqrt{2gh}", "10"], skill: "analysis" },
+      { label: "מסקנה", title: "יחידות ותוצאה", points: 2, keywords: ["m/s|מטר לשנייה"], skill: "structure" },
+    ],
+    modelAnswer:
+      "לפי חוק שימור האנרגיה המכנית, בהעדר כוחות לא-משמרים (חיכוך, גרר), האנרגיה המכנית הכוללת של הגוף נשמרת: $E_{\\text{התחלתי}}=E_{\\text{סופי}}$.\n\nבנקודה ההתחלתית הגוף במנוחה בגובה $h$, ולכן יש לו רק אנרגיה פוטנציאלית: $E_p=mgh$. ברגע הפגיעה בקרקע הגובה הוא אפס, ולכן יש לו רק אנרגיה קינטית: $E_k=\\frac{1}{2}mv^2$.\n\nמשימור האנרגיה: $mgh=\\frac{1}{2}mv^2$. נחלץ: $v=\\sqrt{2gh}=\\sqrt{2\\cdot 10\\cdot 5}=\\sqrt{100}=10\\ \\text{m/s}$.\n\nמהירות הגוף רגע לפני פגיעתו בקרקע היא $10\\ \\text{m/s}$. שימו לב שהתוצאה אינה תלויה במסת הגוף.",
+  },
+  {
+    id: "phy-2",
+    subject: "פיזיקה",
+    topic: "חשמל – חוק אוהם",
+    year: "חורף 2023",
+    points: 12,
+    type: "שאלת ידע",
+    prompt:
+      "נגד בעל התנגדות $R=20\\ \\Omega$ מחובר למקור מתח קבוע של $V=12\\ \\text{V}$. חשבו את הזרם העובר בנגד ואת ההספק החשמלי שהוא מפזר, והסבירו את הקשר ביניהם.",
+    rubric: [
+      { label: "ציינו", title: "חוק אוהם וחוק ההספק", points: 3, keywords: ["אוהם|Ohm", "הספק|power"], skill: "concept" },
+      { label: "חשבו", title: "הזרם", points: 4, keywords: ["V/R|I = V/R", "0.6"], skill: "theory" },
+      { label: "חשבו", title: "ההספק", points: 4, keywords: ["VI|V\\*I|V I", "7.2"], skill: "analysis" },
+      { label: "מסקנה", title: "יחידות", points: 1, keywords: ["A|אמפר", "W|וואט"], skill: "structure" },
+    ],
+    modelAnswer:
+      "לפי חוק אוהם, הזרם בנגד הוא $I=\\dfrac{V}{R}=\\dfrac{12}{20}=0.6\\ \\text{A}$.\n\nההספק החשמלי שהנגד מפזר (ממיר לחום) הוא $P=VI=12\\cdot 0.6=7.2\\ \\text{W}$.\n\nהקשר בין הגדלים: חוק אוהם קושר בין מתח, זרם והתנגדות ($V=IR$), ואילו ההספק $P=VI$ מבטא את קצב המרת האנרגיה החשמלית לצורות אחרות. ניתן לכתוב את ההספק גם כ-$P=I^2R$ או $P=\\dfrac{V^2}{R}$ – שלוש הנוסחאות שקולות בעזרת חוק אוהם.",
+  },
+  {
+    id: "chem-1",
+    subject: "כימיה",
+    topic: "סטויכיומטריה",
+    year: "קיץ 2024",
+    points: 15,
+    type: "שאלת ידע",
+    prompt:
+      "נתונה הריאקציה: $2H_2+O_2 \\rightarrow 2H_2O$. מהי מסת המים הנוצרת משריפה מלאה של $4\\ \\text{g}$ מימן? נמקו באמצעות יחס מולי. (נתון: $M(H)=1$, $M(O)=16$)",
+    rubric: [
+      { label: "חשבו", title: "מספר מולים של מימן", points: 4, keywords: ["n=m/M|n = m/M", "2"], skill: "theory" },
+      { label: "הציגו", title: "יחס מולי מהריאקציה", points: 4, keywords: ["2:2|1:1", "מים|H_2O|H2O"], skill: "concept" },
+      { label: "חשבו", title: "מסת המים", points: 5, keywords: ["36", "18"], skill: "analysis" },
+      { label: "מסקנה", title: "יחידות", points: 2, keywords: ["g|גרם"], skill: "structure" },
+    ],
+    modelAnswer:
+      "נחשב את מספר המולים של המימן: $n(H_2)=\\dfrac{m}{M}=\\dfrac{4}{2}=2\\ \\text{mol}$.\n\nמהמשוואה המאוזנת רואים יחס מולי $2:2$ בין $H_2$ ל-$H_2O$, כלומר $1:1$. לכן מ-$2$ מול מימן מתקבלים $2$ מול מים.\n\nמסת מול אחד של מים היא $M(H_2O)=2\\cdot 1+16=18\\ \\text{g/mol}$. מכאן מסת המים שהתקבלה: $m=n\\cdot M=2\\cdot 18=36\\ \\text{g}$.\n\nתשובה: נוצרו $36\\ \\text{g}$ מים.",
+  },
+  {
+    id: "chem-2",
+    subject: "כימיה",
+    topic: "קשרים כימיים",
+    year: "חורף 2023",
+    points: 10,
+    type: "שאלת ידע",
+    prompt:
+      "הסבירו את ההבדל בין קשר יוני לקשר קוולנטי, ותנו דוגמה למולקולה/תרכובת מכל סוג.",
+    rubric: [
+      { label: "הציגו", title: "קשר יוני", points: 3, keywords: ["מתכת|מתכתי", "אל-מתכת|אל מתכת", "מעבר אלקטרונים|העברת אלקטרונים"], skill: "theory" },
+      { label: "הציגו", title: "קשר קוולנטי", points: 3, keywords: ["אל-מתכת|אל מתכות", "שיתוף אלקטרונים|שיתוף"], skill: "theory" },
+      { label: "דוגמאות", title: "דוגמה לכל סוג", points: 4, keywords: ["NaCl|מלח בישול", "H_2O|H2O|מים|O_2|O2"], skill: "structure" },
+    ],
+    modelAnswer:
+      "קשר יוני נוצר בין אטום של מתכת לאטום של אל-מתכת. המתכת מוסרת אלקטרונים ונעשית קטיון, האל-מתכת קולטת אלקטרונים ונעשית אניון, וביניהם פועל כוח משיכה חשמלי חזק. דוגמה: $NaCl$ – מלח בישול.\n\nקשר קוולנטי נוצר בין שני אטומים של אל-מתכות (לעיתים גם זהות). במקום להעביר אלקטרונים, האטומים משתפים ביניהם זוג אלקטרונים או יותר. דוגמה: $H_2O$ – מים, שבה כל אטום מימן משתף זוג אלקטרונים עם האטום החמצן.\n\nההבדל המרכזי: בקשר יוני יש העברת אלקטרונים ונוצרים יונים, ואילו בקשר קוולנטי יש שיתוף אלקטרונים ואין יונים נפרדים.",
+  },
+  {
+    id: "bio-1",
+    subject: "ביולוגיה",
+    topic: "פוטוסינתזה ונשימה תאית",
+    year: "קיץ 2024",
+    points: 18,
+    type: "שאלת ידע",
+    prompt:
+      "הסבירו את התהליך של פוטוסינתזה, רשמו את משוואתו הכוללת, והסבירו את הקשר בין פוטוסינתזה לנשימה תאית.",
+    rubric: [
+      { label: "הציגו", title: "הגדרת פוטוסינתזה", points: 5, keywords: ["אור|שמש", "כלורופיל|כלורופלסט", "גלוקוז|סוכר"], skill: "theory" },
+      { label: "רשמו", title: "המשוואה הכוללת", points: 5, keywords: ["CO_2|CO2|פחמן דו-חמצני", "H_2O|H2O|מים", "O_2|O2|חמצן", "C_6H_{12}O_6|גלוקוז"], skill: "structure" },
+      { label: "הסבירו", title: "הקשר לנשימה תאית", points: 8, keywords: ["הפוך|משלים", "חמצן|O_2|O2", "אנרגיה|ATP"], skill: "analysis" },
+    ],
+    modelAnswer:
+      "פוטוסינתזה היא תהליך שבו צמחים (וחלק מהחיידקים) קולטים אנרגיית אור מהשמש בעזרת פיגמנט הכלורופיל שבכלורופלסט, וממירים אותה לאנרגיה כימית האגורה בגלוקוז. חומרי המוצא הם פחמן דו-חמצני ומים, והתוצרים הם גלוקוז וחמצן.\n\nהמשוואה הכוללת: $6CO_2+6H_2O\\xrightarrow{\\text{אור, כלורופיל}}C_6H_{12}O_6+6O_2$.\n\nנשימה תאית היא התהליך ההפוך-המשלים: בתא פירוק הגלוקוז בעזרת חמצן מספק אנרגיה בצורת $ATP$, והתוצרים הם פחמן דו-חמצני ומים. כך הפוטוסינתזה מייצרת את הגלוקוז והחמצן שהנשימה התאית צורכת, ולהפך – הנשימה מייצרת את הפחמן הדו-חמצני והמים שהפוטוסינתזה צורכת. יחד שני התהליכים שומרים על מחזור הפחמן והחמצן בטבע.",
+  },
+  {
+    id: "bio-2",
+    subject: "ביולוגיה",
+    topic: "תורשה – חוקי מנדל",
+    year: "חורף 2023",
+    points: 15,
+    type: "שאלת אירוע",
+    prompt:
+      "בצמחי אפונה, צבע הפרח הסגול דומיננטי על הצבע הלבן. הכליאו שני צמחים הטרוזיגוטיים (Pp). מהו היחס הצפוי של צבעי הפרחים בדור הצאצאים? נמקו בעזרת ריבוע פאנט.",
+    rubric: [
+      { label: "ציינו", title: "הגנים של ההורים", points: 3, keywords: ["Pp", "הטרוזיגוטי|הטרו"], skill: "concept" },
+      { label: "הציגו", title: "ריבוע פאנט", points: 5, keywords: ["PP", "Pp", "pp"], skill: "theory" },
+      { label: "חשבו", title: "יחס גנוטיפי ופנוטיפי", points: 5, keywords: ["3:1", "סגול", "לבן"], skill: "analysis" },
+      { label: "מסקנה", title: "הסבר הדומיננטיות", points: 2, keywords: ["דומיננט|שולט"], skill: "structure" },
+    ],
+    modelAnswer:
+      "שני ההורים הטרוזיגוטיים, ולכן הגנוטיפ של כל אחד מהם הוא $Pp$: הוא נושא אלל דומיננטי לסגול ($P$) ואלל רצסיבי ללבן ($p$). כל הורה יוצר שני סוגי גמטות, $P$ ו-$p$, ביחס שווה.\n\nריבוע פאנט:\n\n| | P | p |\n|---|---|---|\n| **P** | PP | Pp |\n| **p** | Pp | pp |\n\nהיחס הגנוטיפי הוא $1\\,PP:2\\,Pp:1\\,pp$. מכיוון שהאלל $P$ דומיננטי, כל צאצא שיש בו לפחות אלל $P$ אחד יהיה בעל פרח סגול, ורק צאצא עם הגנוטיפ $pp$ יהיה לבן. לכן היחס הפנוטיפי הוא $3$ סגולים ל-$1$ לבן, כלומר $3:1$ – התוצאה הקלאסית של הכלאת הטרוזיגוטים לפי חוק הייחוד של מנדל.",
+  },
 ];
 
 export const FLASHCARDS: Flashcard[] = [
@@ -538,6 +716,76 @@ export const FLASHCARDS: Flashcard[] = [
     definition: "קשר לוגי שבו התוצאה מנוגדת לציפייה העולה מהנתון. מילות קישור: אף על פי ש, למרות ש, אף כי, בכל זאת.",
     tip: "אל תתבלבלו עם ניגוד פשוט (אבל, אולם) – בוויתור יש ציפייה שלא התממשה.",
   },
+  {
+    id: "f-math-1",
+    subject: "מתמטיקה",
+    term: "נגזרת של פונקציה",
+    definition: "השיפוע של המשיק לגרף הפונקציה בנקודה. עבור $f(x)=x^n$ הנגזרת היא $f'(x)=nx^{n-1}$.",
+    tip: "לפני חקירת פונקציה – ודאו שהנגזרת מוגדרת. נקודה חשודה לקיצון היא רק נקודה שבה $f'(x)=0$ או שבה הנגזרת לא מוגדרת.",
+  },
+  {
+    id: "f-math-2",
+    subject: "מתמטיקה",
+    term: "הסתברות מותנית",
+    definition: "הסתברות של אירוע $B$ בהינתן שאירוע $A$ קרה: $P(B|A)=\\dfrac{P(A\\cap B)}{P(A)}$. באירועים ללא החזרה ההסתברות השנייה תלויה בראשונה.",
+    tip: "בשרטטו דיאגרמת עץ – כל ענף במכפלה שלו הוא הסתברות מותנית. שימו לב להחזרה / ללא החזרה.",
+  },
+  {
+    id: "f-eng-1",
+    subject: "אנגלית",
+    term: "Topic sentence",
+    definition: "The sentence that states the main idea of a paragraph, usually the first sentence. The rest of the paragraph supports or explains it.",
+    tip: "In reading comprehension, the answer to 'What is the paragraph about?' is almost always a paraphrase of the topic sentence.",
+  },
+  {
+    id: "f-eng-2",
+    subject: "אנגלית",
+    term: "Present perfect",
+    definition: "Verb tense built with has/have + past participle. Used for actions in the past that are connected to the present (results, experience, unfinished time).",
+    tip: "Signal words: already, yet, ever, never, just, for, since. Don't use with a finished past time ('yesterday', 'in 2010').",
+  },
+  {
+    id: "f-phy-1",
+    subject: "פיזיקה",
+    term: "חוק שימור האנרגיה",
+    definition: "האנרגיה הכוללת במערכת מבודדת נשמרת. במכניקה (בלי חיכוך): $E_p+E_k=\\text{const}$, כלומר $mgh+\\frac{1}{2}mv^2$ נשמר.",
+    tip: "בשימוש בחוק זה בבעיית נפילה חופשית, המסה מצטמצמת והמהירות אינה תלויה בה.",
+  },
+  {
+    id: "f-phy-2",
+    subject: "פיזיקה",
+    term: "חוק אוהם",
+    definition: "בהולך אוהמי, הזרם שעובר בו פרופורציוני למתח עליו: $V=IR$. ההתנגדות $R$ נמדדת באוהם ($\\Omega$).",
+    tip: "זכרו את משולש ההספק: $P=VI=I^2R=\\dfrac{V^2}{R}$ – שלוש הנוסחאות שקולות בעזרת חוק אוהם.",
+  },
+  {
+    id: "f-chem-1",
+    subject: "כימיה",
+    term: "מול",
+    definition: "יחידת כמות חומר. מול אחד מכיל מספר אבוגדרו ($6.02\\times 10^{23}$) של חלקיקים. $n=\\dfrac{m}{M}$ כאשר $m$ מסה ו-$M$ מסה מולרית.",
+    tip: "בחישובים סטויכיומטריים – עבדו תמיד במולים, לא בגרמים. רק בסוף המירו חזרה למסה.",
+  },
+  {
+    id: "f-chem-2",
+    subject: "כימיה",
+    term: "קשר קוולנטי קוטבי",
+    definition: "קשר קוולנטי בין שני אל-מתכות בעלי אלקטרושליליות שונה. זוג האלקטרונים המשותף קרוב יותר לאטום האלקטרושלילי יותר, ונוצרים מטענים חלקיים ($\\delta^+, \\delta^-$).",
+    tip: "המים ($H_2O$) הם הדוגמה הקלאסית לקוטביות – היא מסבירה מדוע מים הם ממס טוב לחומרים יוניים.",
+  },
+  {
+    id: "f-bio-1",
+    subject: "ביולוגיה",
+    term: "פוטוסינתזה",
+    definition: "תהליך שבו צמחים מייצרים גלוקוז מפחמן דו-חמצני וממים בעזרת אנרגיית אור וכלורופיל, ופולטים חמצן: $6CO_2+6H_2O\\rightarrow C_6H_{12}O_6+6O_2$.",
+    tip: "פוטוסינתזה ונשימה תאית הם תהליכים משלימים – מה שאחד צורך, האחר מייצר.",
+  },
+  {
+    id: "f-bio-2",
+    subject: "ביולוגיה",
+    term: "גנוטיפ ופנוטיפ",
+    definition: "גנוטיפ – ההרכב הגנטי של הפרט (כגון $Pp$). פנוטיפ – התכונה הנראית לעין (כגון פרח סגול). גנוטיפ זהה יכול להוליד פנוטיפים שונים בהשפעת הסביבה.",
+    tip: "בריבוע פאנט – ראשית כתבו גנוטיפים, רק אחר כך תרגמו לפנוטיפים לפי הדומיננטיות.",
+  },
 ];
 
 export const SUMMARIES: Summary[] = [
@@ -644,6 +892,153 @@ export const SUMMARIES: Summary[] = [
       },
     ],
     mistakes: ["בלבול בין ויתור לניגוד.", "זיהוי פסוקית בלי ציון תפקידה התחבירי.", "שכחה לצטט את מילת השעבוד."],
+  },
+  {
+    id: "s-math",
+    subject: "מתמטיקה",
+    title: "חקירת פונקציה – הסדר שחייבים לשמור",
+    intro: "חקירת פונקציה היא שאלה שחוזרת בכל בחינת מתמטיקה. הסדר של השלבים הוא הדבר שמביא לניקוד מלא.",
+    sections: [
+      {
+        heading: "שלבי החקירה",
+        points: [
+          "תחום הגדרה: מה הפונקציה אוסרת (מכנה, שורש, לוגריתם).",
+          "נקודות חיתוך: עם הצירים – הציבו $x=0$ ו-$y=0$.",
+          "נגזרת ראשונה: $f'(x)=0$ – נקודות חשודות לקיצון.",
+          "סוג הקיצון: נגזרת שנייה $f''$ או טבלת סימנים של $f'$.",
+          "התנהגות בקצות תחום ההגדרה ובאינסוף – לתיאור הגרף.",
+        ],
+      },
+      {
+        heading: "ציור הגרף",
+        points: ["סמנו צירים ונקודות חשובות (קיצון, חיתוך).", "ציינו תחומי עלייה / ירידה בחיצים.", "שימו לב לאסימפטוטות כשיש."],
+      },
+    ],
+    mistakes: [
+      "פתירה של $f'(x)=0$ בלי בדיקה שהנקודה בתחום ההגדרה.",
+      "קביעת מקסימום/מינימום בלי להראות שינוי סימן של הנגזרת.",
+      "שכחה להציב ולחשב את ערך $y$ של נקודות הקיצון.",
+    ],
+  },
+  {
+    id: "s-eng",
+    subject: "אנגלית",
+    title: "Reading comprehension – answering strategy",
+    intro: "Reading comprehension questions have a clear method. Follow it instead of 'translating' the whole passage.",
+    sections: [
+      {
+        heading: "Steps",
+        points: [
+          "Skim the whole passage once to get the main idea – do not translate.",
+          "Read the questions – they tell you what to look for.",
+          "For each question, find the matching paragraph, then the matching sentence.",
+          "Write the answer in your own words plus one short quote when the question says 'quote'.",
+        ],
+      },
+      {
+        heading: "Question types",
+        points: [
+          "Main idea → topic sentence, usually the first sentence of the paragraph.",
+          "Inference → what the text implies but doesn't say directly.",
+          "Vocabulary in context → the surrounding words give the meaning, not the dictionary.",
+        ],
+      },
+    ],
+    mistakes: [
+      "Copying a long sentence from the passage instead of answering.",
+      "Answering from general knowledge and not from the passage.",
+      "Confusing 'According to the passage' with 'In your opinion'.",
+    ],
+  },
+  {
+    id: "s-phy",
+    subject: "פיזיקה",
+    title: "איך פותרים בעיה בפיזיקה – צ'ק ליסט",
+    intro: "בפיזיקה אין צורך 'להמציא' – יש שלבים קבועים שעובדים כמעט על כל שאלה.",
+    sections: [
+      {
+        heading: "שלבים",
+        points: [
+          "ציור מצב: שרטטו את הגופים, הכוחות והצירים.",
+          "רשמו נתונים ויחידות – ודאו שהכול ב-SI (ק״ג, מטר, שנייה).",
+          "זהו את העיקרון הפיזיקלי: שימור אנרגיה? חוק שני של ניוטון? חוק אוהם?",
+          "רשמו את המשוואה הכללית – ורק אז הציבו מספרים.",
+          "בדקו יחידות ותוצאה הגיונית (סימן, סדר גודל).",
+        ],
+      },
+      {
+        heading: "חוקי שימור – כלל אצבע",
+        points: [
+          "אין חיכוך? – שימור אנרגיה מכנית.",
+          "אין כוח חיצוני? – שימור תנע.",
+          "התנגשות אלסטית? – גם אנרגיה קינטית נשמרת.",
+        ],
+      },
+    ],
+    mistakes: [
+      "הצבת מספרים לפני כתיבת המשוואה הכללית.",
+      "שכחה להמיר יחידות (ס״מ → מטר, גרם → ק״ג).",
+      "ערבוב בין וקטורים לסקלרים (מהירות ↔ מהירות וקטורית).",
+    ],
+  },
+  {
+    id: "s-chem",
+    subject: "כימיה",
+    title: "חישובים סטויכיומטריים",
+    intro: "כל שאלת חישוב בכימיה פתירה באותם ארבעה שלבים.",
+    sections: [
+      {
+        heading: "ארבעת השלבים",
+        points: [
+          "איזון המשוואה הכימית.",
+          "המרת הנתונים למולים: $n=\\dfrac{m}{M}$.",
+          "שימוש ביחס המולי מהמשוואה המאוזנת כדי להגיע למספר המולים של החומר המבוקש.",
+          "המרה חזרה למסה או לנפח: $m=n\\cdot M$ או $V=n\\cdot 22.4\\ \\text{L}$ (בתנאי STP).",
+        ],
+      },
+      {
+        heading: "ריאגנט מגביל",
+        points: [
+          "כשנתונות כמויות של שני מגיבים – חשבו לכל אחד כמה מול מוצר אפשר להפיק.",
+          "המגיב שמפיק פחות מוצר הוא הריאגנט המגביל – הוא קובע את הכמות הסופית.",
+        ],
+      },
+    ],
+    mistakes: [
+      "חישוב ישיר ביחס מסות במקום ביחס מולים.",
+      "משוואה לא מאוזנת – כל היחס הסטויכיומטרי נופל.",
+      "שכחה שנפח של גז ב-STP הוא $22.4\\ \\text{L/mol}$ רק עבור גזים אידיאליים.",
+    ],
+  },
+  {
+    id: "s-bio",
+    subject: "ביולוגיה",
+    title: "תורשה – איך פותרים שאלת הכלאה",
+    intro: "שאלות תורשה הן חישוב, לא זיכרון. ריבוע פאנט פותר את רוב המקרים.",
+    sections: [
+      {
+        heading: "שלבים",
+        points: [
+          "זיהוי האלל הדומיננטי (אות גדולה) והרצסיבי (אות קטנה).",
+          "קביעת הגנוטיפים של ההורים לפי הנתונים בשאלה.",
+          "בניית ריבוע פאנט – גמטות על השוליים, צירופים בתוך הריבוע.",
+          "סיכום: כתבו יחס גנוטיפי ואז יחס פנוטיפי.",
+        ],
+      },
+      {
+        heading: "תוצאות קלאסיות",
+        points: [
+          "הכלאת הטרוזיגוטים ($Pp\\times Pp$): יחס פנוטיפי $3:1$.",
+          "הכלאת מבחן ($Pp\\times pp$): יחס פנוטיפי $1:1$.",
+          "שתי תכונות בלתי תלויות ($PpYy\\times PpYy$): יחס פנוטיפי $9:3:3:1$.",
+        ],
+      },
+    ],
+    mistakes: [
+      "ערבוב בין גנוטיפ לפנוטיפ – תמיד כתבו שניהם בנפרד.",
+      "שכחת חוק הייחוד: כל גמטה מקבלת אלל אחד בלבד מכל גן.",
+      "מסקנה ללא הסבר על הדומיננטיות ($P$ מכסה את $p$).",
+    ],
   },
 ];
 
