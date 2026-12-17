@@ -141,7 +141,7 @@ export function PracticeSession({ session, pool, onExit, onRestart }: { session:
                   {sec.items.map((it) => (
                     <li key={it.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                       <span className="text-sm text-muted">{it.name}</span>
-                      <RichText inline text={"$" + it.tex + "$"} />
+                      <RichText inline text={"$\\displaystyle " + it.tex + "$"} />
                     </li>
                   ))}
                 </ul>

@@ -34,7 +34,7 @@ function Inline({ text }: { text: string }) {
       <span
         key={key++}
         dir="ltr"
-        className={display ? "my-2 block overflow-x-auto text-center" : "inline-block max-w-full overflow-x-auto align-middle"}
+        className={display ? "my-2 block overflow-x-auto overflow-y-hidden py-1 text-center" : "inline-block max-w-full overflow-x-auto overflow-y-hidden py-0.5 align-middle"}
         dangerouslySetInnerHTML={{ __html: tex(m[1] ?? m[2], display) }}
       />,
     );
