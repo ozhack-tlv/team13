@@ -225,7 +225,7 @@ export interface AiConfig {
   key: string;
   model: string;
 }
-export const DEFAULT_MODELS: Record<AiProvider, string> = { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash" };
+export const DEFAULT_MODELS: Record<AiProvider, string> = { openai: "gpt-4o-mini", gemini: "gemini-2.5-flash" };
 
 function buildPrompt(q: Question, a: AnswerInput): string {
   const rubric = q.rubric
@@ -252,20 +252,35 @@ ${q.source ? `קטע המקור:\n${q.source}\n\n` : ""}השאלה (${q.points} 
 /** Send a prompt to the user's LLM and return the raw JSON text */
 /** Short human message pulled out of the API's error JSON (OpenAI / Gemini shapes) or the raw body */
 async function describeHttpFailure(res: Response, provider: AiProvider): Promise<string> {
+  const name = provider === "openai" ? "OpenAI" : "Gemini";
+  if (res.status === 503) return `${name} 503: השרת עמוס כרגע. נסו שוב בעוד רגע, או החליפו למודל אחר (למשל gemini-2.5-flash-lite).`;
+  if (res.status === 429) return `${name} 429: חרגתם ממכסת השימוש של המפתח. המתינו דקה ונסו שוב.`;
   const text = await res.text().catch(() => "");
   try {
     const parsed = JSON.parse(text) as { error?: { message?: string; status?: string } };
     const msg = parsed.error?.message || parsed.error?.status;
-    if (msg) return `${provider === "openai" ? "OpenAI" : "Gemini"} ${res.status}: ${msg}`;
+    if (msg) return `${name} ${res.status}: ${msg}`;
   } catch {
     /* fall through to the raw body */
   }
-  return `${provider === "openai" ? "OpenAI" : "Gemini"} ${res.status}${text ? `: ${text.slice(0, 180)}` : ""}`;
+  return `${name} ${res.status}${text ? `: ${text.slice(0, 180)}` : ""}`;
+}
+
+/** Fetch with up to three short retries when the server replies 503 (overloaded) or 429 (rate limited) */
+async function fetchWithBackoff(url: string, init: RequestInit): Promise<Response> {
+  const delays = [600, 1500, 3500];
+  let res = await fetch(url, init);
+  for (const ms of delays) {
+    if (res.status !== 503 && res.status !== 429) return res;
+    await new Promise((r) => setTimeout(r, ms));
+    res = await fetch(url, init);
+  }
+  return res;
 }
 
 export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
   if (cfg.provider === "openai") {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetchWithBackoff("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
       body: JSON.stringify({
@@ -284,7 +299,7 @@ export async function callLLM(cfg: AiConfig, prompt: string): Promise<string> {
   const model = cfg.model || DEFAULT_MODELS.gemini;
   // the key goes in the URL, not an "x-goog-api-key" header, so the browser does not send a CORS
   // preflight OPTIONS request (Google rejects those for the Generative Language API).
-  const res = await fetch(
+  const res = await fetchWithBackoff(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`,
     {
       method: "POST",
