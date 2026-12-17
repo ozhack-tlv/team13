@@ -9,6 +9,11 @@ import type { StepStatus } from "@/lib/gm/grader";
 // one neutral style for every subject: the accent color is kept for actions
 const NEUTRAL = { chip: "border border-line bg-paper text-ink", dot: "bg-muted", soft: "bg-paper" };
 export const SUBJECT_STYLE: Record<Subject, { chip: string; dot: string; soft: string }> = {
+  מתמטיקה: NEUTRAL,
+  אנגלית: NEUTRAL,
+  פיזיקה: NEUTRAL,
+  כימיה: NEUTRAL,
+  ביולוגיה: NEUTRAL,
   אזרחות: NEUTRAL,
   היסטוריה: NEUTRAL,
   ספרות: NEUTRAL,

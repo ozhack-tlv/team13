@@ -2,8 +2,8 @@
 // Source passages for history/civics are original, written in Bagrut style
 // (marked "מעובד"). Literature and Bible passages are public domain.
 
-export type Subject = "אזרחות" | "היסטוריה" | "ספרות" | "תנ״ך" | "לשון";
-export const SUBJECTS: Subject[] = ["אזרחות", "היסטוריה", "ספרות", "תנ״ך", "לשון"];
+export type Subject = "מתמטיקה" | "אנגלית" | "פיזיקה" | "כימיה" | "ביולוגיה" | "אזרחות" | "היסטוריה" | "ספרות" | "תנ״ך" | "לשון";
+export const SUBJECTS: Subject[] = ["מתמטיקה", "אנגלית", "פיזיקה", "כימיה", "ביולוגיה", "אזרחות", "היסטוריה", "ספרות", "תנ״ך", "לשון"];
 
 export type QuestionType = "שאלת אירוע" | "קטע מקור" | "שאלת ידע";
 export const QUESTION_TYPES: QuestionType[] = ["שאלת אירוע", "קטע מקור", "שאלת ידע"];
